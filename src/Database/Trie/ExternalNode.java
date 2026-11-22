@@ -1,5 +1,8 @@
 package Database.Trie;
 
+/**
+ * AI DOKUMENTACIA 2.1
+ */
 public class ExternalNode extends TrieNode {
     private long address;
     private long recordCount;

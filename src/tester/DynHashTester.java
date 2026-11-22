@@ -1,6 +1,7 @@
 package tester;
 
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -13,6 +14,9 @@ import java.util.Set;
 
 import Database.DynHashFile;
 
+/**
+ * AI DOKUMENTACIA 3.2
+ */
 public class DynHashTester {
     
     private final Random random;
@@ -52,7 +56,7 @@ public class DynHashTester {
                     System.err.println(e);
 
                     try {
-                        System.err.println(data.getAllRecordJSON());
+                        data.printAllData(new PrintWriter(System.out));
                     } catch (IOException dataDumpError) {
                         e.addSuppressed(dataDumpError);
                     }

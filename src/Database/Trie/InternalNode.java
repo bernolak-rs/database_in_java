@@ -1,5 +1,8 @@
 package Database.Trie;
 
+/**
+ * AI DOKUMENTACIA 2.1
+ */
 public class InternalNode extends TrieNode {
     private TrieNode left;
     private TrieNode right;

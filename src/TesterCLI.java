@@ -1,2 +1,145 @@
+import java.util.Random;
+import java.util.Scanner;
+
+import tester.DynHashTester;
+
+/**
+ * AI DOKUMENTACIA 3.4
+ */
 public class TesterCLI {
+    private long seed = 1L;
+    private int checkEvery = 100;
+    private int size = 10_000;
+    private int seeds = 1;
+
+    public void start() {
+        System.out.println("Tester Dynamickeho Hashovacieho Suboru");
+        TesterCLI.printHelp();
+        this.printSettings();
+
+        try (Scanner scanner = new Scanner(System.in)) {
+            while (true) {
+                System.out.print("> ");
+                System.out.flush();
+                if (!scanner.hasNextLine()) {
+                    return;
+                }
+
+                String line = scanner.nextLine().trim();
+                if (line.isEmpty()) {
+                    continue;
+                }
+
+                try {
+                    if (!this.handleCommand(line)) {
+                        return;
+                    }
+                } catch (NumberFormatException error) {
+                    System.out.println("Error: Zadaj cele cislo");
+                } catch (IllegalArgumentException error) {
+                    System.out.println("Error: " + error.getMessage());
+                }
+            }
+        }
+    }
+
+     private boolean handleCommand(String line) {
+        String[] parts = line.split("\\s+");
+        String command = parts[0].toLowerCase();
+
+        switch (command) {
+            case "seed": {
+                String value = TesterCLI.argument(parts).toLowerCase();
+                this.seed = value.equals("random")
+                        ? new Random().nextLong() : Long.parseLong(value);
+                break;
+            }
+            case "size":
+                this.size = TesterCLI.integerArgument(parts, 0);
+                break;
+            case "seeds":
+                this.seeds = TesterCLI.integerArgument(parts, 1);
+                break;
+            case "check":
+                this.checkEvery = TesterCLI.integerArgument(parts, 1);
+                break;
+            case "run":
+                this.runTests();
+                return true;
+            case "show":
+                this.printSettings();
+                return true;
+            case "help":
+            case "h":
+            case "?":
+                TesterCLI.printHelp();
+                return true;
+            case "exit":
+            case "q":
+            case "quit":
+                return false;
+            default:
+                throw new IllegalArgumentException("Neznamy prikaz - Pouzi help pre vypisanie prikazov");
+        }
+
+        this.printSettings();
+        return true;
+    }
+
+    private static String argument(String[] parts) {
+        if (parts.length != 2) {
+            throw new IllegalArgumentException("Pouzitie: " + parts[0] + " <hodnota>");
+        }
+        return parts[1];
+    }
+
+    private static int integerArgument(String[] parts, int minimum) {
+        int value = Integer.parseInt(TesterCLI.argument(parts));
+        if (value < minimum) {
+            throw new IllegalArgumentException("Hodnota pre " + parts[0] + " musi byt aspon " + minimum);
+        }
+        return value;
+    }
+
+    private void printSettings() {
+        System.out.println("seed=" + this.seed
+                + ", size=" + this.size
+                + ", check every=" + this.checkEvery
+                + ", seeds=" + this.seeds
+                );
+    }
+
+    private static void printHelp() {
+        System.out.println("""
+            run                 Spusti test s aktuálnymi nastaveniami
+            seed N              Nastav počiatočný seed alebo vyber náhodný
+            size N              Počet bodov (N >= 0)
+            seeds N             Počet vykonananych testov (N >= 0)
+            check N             Kontrola každých N vložení (N >= 1)
+            show                Zobraz nastavenia
+            help|h|?            Zobraz príkazy
+            exit|q|quit         Ukonči tester
+        """);
+    }
+
+    private void runTests() {
+        this.printSettings();
+
+        long testSeed = this.seed;
+
+        for (int i = 0; i < this.seeds; i++) {
+            DynHashTester tester = new DynHashTester(
+                testSeed, 
+                this.checkEvery, 
+                this.size
+            );
+
+            try {
+                tester.run();
+            } catch (AssertionError | Exception e) {
+                e.printStackTrace();
+            }
+            testSeed++;
+        }
+    }
 }

@@ -2,6 +2,9 @@ package Database;
 
 import java.util.BitSet;
 
+/**
+ * AI DOKUMENTACIA 2.1
+ */
 public interface IRecord<T> {
     public int getSize();
     public byte[] getBytes();

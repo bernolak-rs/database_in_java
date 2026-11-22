@@ -6,6 +6,9 @@ import java.nio.ByteBuffer;
 import java.util.BitSet;
 import java.util.Objects;
 
+/**
+ * AI DOKUMENTACIA 3.2
+ */
 public class TestRecord implements IRecord<TestRecord> {
 
     private int id;

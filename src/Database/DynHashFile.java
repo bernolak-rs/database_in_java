@@ -3,15 +3,20 @@ package Database;
 import Database.Trie.ExternalNode;
 import Database.Trie.InternalNode;
 import Database.Trie.TrieNode;
+import org.w3c.dom.ls.LSOutput;
 
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.io.RandomAccessFile;
+import java.io.Writer;
 import java.util.BitSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
 
-
+/**
+ * AI DOKUMENTACIA 2.1, 2.3. 2.6
+ */
 public class DynHashFile<T extends IRecord<T>> {
     private static final long NO_ADDRESS = -1L;
 
@@ -22,6 +27,9 @@ public class DynHashFile<T extends IRecord<T>> {
     private int blockSize;
     private T prototype;
 
+    /**
+     * AI DOKUMENTACIA 2.7
+     */
     public DynHashFile(String filePath, int blockCapacity, int hashBitCount, T prototype) throws IOException {
         Objects.requireNonNull(filePath, "File path cannot be null");
         Objects.requireNonNull(prototype, "Prototype cannot be null");
@@ -45,6 +53,9 @@ public class DynHashFile<T extends IRecord<T>> {
         this.file = new RandomAccessFile(filePath, "rw");
     }
 
+    /**
+     * AI DOKUMENTACIA 2.8
+     */
     public boolean insert(T record) throws IOException {
         Objects.requireNonNull(record);
 
@@ -103,6 +114,9 @@ public class DynHashFile<T extends IRecord<T>> {
         }
     }
 
+    /**
+     * AI DOKUMENTACIA 2.9, 2.10
+     */
     public T find(T key) throws IOException {
         Objects.requireNonNull(key);
 
@@ -117,6 +131,9 @@ public class DynHashFile<T extends IRecord<T>> {
         return block.find(key);
     }
 
+    /**
+     * AI DOKUMENTACIA 2.10
+     */
     private ExternalNode findExternalNode(BitSet hash) {
         TrieNode node = trieRoot;
         int depth = 0;
@@ -131,6 +148,9 @@ public class DynHashFile<T extends IRecord<T>> {
         return (ExternalNode) node;
     }
 
+    /**
+     * AI DOKUMENTACIA 2.10
+     */
     private Block<T> readBlock(long address) throws IOException {
         if (address < 0 || address % blockSize != 0) {
             throw new IllegalArgumentException(
@@ -166,6 +186,9 @@ public class DynHashFile<T extends IRecord<T>> {
         return address;
     }
 
+    /**
+     * AI DOKUMENTACIA 2.11
+     */
     private InternalNode splitBlock(ExternalNode leaf, Block<T> original, int depth) throws IOException {
         if (leaf.getAddress() == NO_ADDRESS) {
             throw new IllegalStateException("Cannot split unallocated block");
@@ -230,78 +253,31 @@ public class DynHashFile<T extends IRecord<T>> {
         return records;
     }
 
-    public String getAllRecordJSON() throws IOException {
-        StringBuilder sb = new StringBuilder();
-        long fileSize = file.length();
+    /**
+     * AI DOKUMENTACIA 3.1
+     */
+    public void printAllData(Writer writer) throws IOException {
+        Objects.requireNonNull(writer);
 
-        sb.append("""
-            {
-                "blockCapacity": %d,
-                "blockSize": %d,
-                "fileSize": %d,
-                "blocks": [
-            """.formatted(blockCapacity, blockSize, fileSize));
+        String nl = System.lineSeparator();
+        long fileLength = file.length();
+        long totalRecords = 0;
 
-        for (long address = 0; address < fileSize; address += blockSize) {
+        writer.write("=== DynHashFile ===" + nl);
+        writer.write("Velkost suboru: " + fileLength + " B" + nl);
+        writer.write("Velkost bloku: " + blockSize + " B" + nl);
+        writer.write("Kapacita bloku: " + blockCapacity + nl);
+
+        for (long address = 0; address < fileLength; address += blockSize) {
             Block<T> block = readBlock(address);
+            int validCount = block.getValidCount();
+            totalRecords += validCount;
 
-            if (address > 0) {
-                sb.append(",\n");
-            }
-
-            sb.append("""
-                {
-                    "address": %d,
-                    "validCount": %d,
-                    "records": [
-                """.formatted(address, block.getValidCount()));
-
-            for (int i = 0; i < block.getValidCount(); i++) {
-                if (i > 0) {
-                    sb.append(", ");
-                }
-
-                appendJsonString(sb, block.getRecord(i).toString());
-            }
-
-            sb.append("]\n}");
+            writer.write(nl + "Blok na adrese " + address + nl);
+            writer.write(block.toString());
         }
 
-        sb.append("\n  ]\n}");
-
-        return sb.toString();
-    }
-
-    private static void appendJsonString(StringBuilder sb, String value) {
-        if (value == null) {
-            sb.append("null");
-            return;
-        }
-
-        sb.append('"');
-
-        for (int i = 0; i < value.length(); i++) {
-            char c = value.charAt(i);
-
-            switch (c) {
-                case '"'  -> sb.append("\\\"");
-                case '\\' -> sb.append("\\\\");
-                case '\n' -> sb.append("\\n");
-                case '\r' -> sb.append("\\r");
-                case '\t' -> sb.append("\\t");
-                case '\b' -> sb.append("\\b");
-                case '\f' -> sb.append("\\f");
-
-                default -> {
-                    if (c < 0x20 || Character.isSurrogate(c)) {
-                        sb.append(String.format("\\u%04x", (int) c));
-                    } else {
-                        sb.append(c);
-                    }
-                }
-            }
-        }
-
-        sb.append('"');
+        writer.write(nl + "Pocet zaznamov spolu: " + totalRecords + nl);
+        writer.flush();
     }
 }

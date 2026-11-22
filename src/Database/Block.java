@@ -4,6 +4,9 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Objects;
 
+/**
+ * AI DOKUMENTACIA 2.1, 2.2
+ */
 public class Block<T extends IRecord<T>> {
     private int validCount;
     private T[] records;
@@ -79,6 +82,9 @@ public class Block<T extends IRecord<T>> {
         return null;
     }
 
+    /**
+     * AI DOKUMENTACIA 2.4
+     */
     public byte[] getBytes() {
         ByteBuffer buffer = ByteBuffer.allocate(this.getSize());
 
@@ -95,6 +101,9 @@ public class Block<T extends IRecord<T>> {
         return buffer.array();
     }
 
+    /**
+     * AI DOKUMENTACIA 2.5
+     */
     public void fromBytes(byte[] bytes) {
         Objects.requireNonNull(bytes);
 
@@ -123,5 +132,30 @@ public class Block<T extends IRecord<T>> {
         Arrays.fill(records, loadedCount, capacity, null);
     
         this.validCount = loadedCount;
+    }
+
+    /**
+     * AI DOKUMENTACIA 3.1
+     */
+    @Override
+    public String toString() {
+        StringBuilder builder = new StringBuilder();
+
+        builder.append("Obsadenost: ")
+                .append(this.validCount)
+                .append("/")
+                .append(this.capacity)
+                .append(System.lineSeparator());
+
+        for (int i = 0; i < this.capacity; i++) {
+            builder.append("  [").append(i).append("] ");
+            if (i < validCount) {
+                builder.append(records[i].toString());
+            } else {
+                builder.append("<volne>");
+            }
+            builder.append(System.lineSeparator());
+        }
+        return builder.toString();
     }
 }
