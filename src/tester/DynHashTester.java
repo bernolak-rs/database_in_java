@@ -39,10 +39,11 @@ public class DynHashTester {
 
     public void run() throws IOException {
         expected.clear();
-        Path path = Files.createTempFile("dyn-hash-test-", ".bin");
+        Path directory = Files.createTempDirectory("dyn-hash-test-");
+        Path path = directory.resolve("data.bin");
 
         try {
-            DynHashFile<TestRecord> data = new DynHashFile<>(
+            DynHashFile<TestRecord> data = DynHashFile.create(
                 path.toString(), 3, Integer.SIZE, new TestRecord()
             );
             try {
@@ -52,6 +53,13 @@ public class DynHashTester {
 
                     testFind(data);
                     System.out.println("Find test passed: " + expected.size() + " records");
+
+                    testDuplicateKeys(data);
+                    System.out.println("Passed insert on duplicate keys test");
+
+                    testFindNonExist(data);
+                    System.out.println("Passed find on non existent records test");
+
                 } catch (AssertionError | IOException e) {
                     System.err.println(e);
 
@@ -138,6 +146,40 @@ public class DynHashTester {
             throw new AssertionError(
                 "Record mismatch: expected " + expectedRecord + ", received " + actualRecord
             );
+        }
+    }
+
+    private void testDuplicateKeys(DynHashFile<TestRecord> data) throws IOException {
+        for (TestRecord record : this.expected) {
+            TestRecord dupRecord = new TestRecord(record.getId(), record.getValue() + 1);
+
+            if (data.insert(dupRecord)) {
+                throw new AssertionError("Duplicate insert passed: " + dupRecord.toString());
+            }
+
+            TestRecord found = data.find(new TestRecord(record.getId(), 0));
+
+            if (found == null) {
+                throw new AssertionError("Original record not found: " + record.toString());
+            }
+
+            checkRecord(record, found);
+        }
+    }
+
+    private void testFindNonExist(DynHashFile<TestRecord> data) throws IOException {
+        Set<Integer> usedIDs = new HashSet<>();
+
+        for (TestRecord record : this.expected) {
+            usedIDs.add(record.getId());
+        }
+
+        for (int i = 0; i < size; i++) {
+            if (!usedIDs.contains(i)) {
+                if (data.find(new TestRecord(i, 0)) != null) {
+                    throw new AssertionError("Found record for non existent key: " + i);
+                }
+            }
         }
     }
 }

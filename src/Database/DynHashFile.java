@@ -1,14 +1,17 @@
 package Database;
 
+import Database.Metadata.Metadata;
+import Database.Metadata.MetadataManager;
 import Database.Trie.ExternalNode;
 import Database.Trie.InternalNode;
 import Database.Trie.TrieNode;
-import org.w3c.dom.ls.LSOutput;
 
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.io.RandomAccessFile;
 import java.io.Writer;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.BitSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -17,20 +20,24 @@ import java.util.Objects;
 /**
  * AI DOKUMENTACIA 2.1, 2.3. 2.6
  */
-public class DynHashFile<T extends IRecord<T>> {
+public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
     private static final long NO_ADDRESS = -1L;
 
     private TrieNode trieRoot;
-    private RandomAccessFile file;
-    private int blockCapacity;
+    private final RandomAccessFile file;
+    private final int blockCapacity;
     private final int hashBitCount;
-    private int blockSize;
-    private T prototype;
+    private final int blockSize;
+    private final T prototype;
+    private final BitSet freeBlocks;
+
+    private final MetadataManager metadataManager;
+    private boolean closed;
 
     /**
      * AI DOKUMENTACIA 2.7
      */
-    public DynHashFile(String filePath, int blockCapacity, int hashBitCount, T prototype) throws IOException {
+    private DynHashFile(String filePath, int blockCapacity, int hashBitCount, T prototype, TrieNode trieRoot, BitSet freeBlocks) throws IOException {
         Objects.requireNonNull(filePath, "File path cannot be null");
         Objects.requireNonNull(prototype, "Prototype cannot be null");
 
@@ -48,9 +55,68 @@ public class DynHashFile<T extends IRecord<T>> {
         this.hashBitCount = hashBitCount;
         this.prototype = prototype;
         this.blockSize = new Block<>(blockCapacity, prototype).getSize();
-        this.trieRoot = new ExternalNode(NO_ADDRESS);
+
+        this.trieRoot = trieRoot;
+        this.freeBlocks = freeBlocks;
+        this.metadataManager = new MetadataManager(Path.of(filePath + ".meta"));
 
         this.file = new RandomAccessFile(filePath, "rw");
+    }
+
+    public static <T extends IRecord<T>> DynHashFile<T> create(
+            String filePath, 
+            int blockCapacity, 
+            int hashBitCount, 
+            T prototype
+    ) throws IOException {
+        Path dataPath = Path.of(filePath);
+        Path metadataPath = Path.of(filePath + ".meta");
+
+        if (Files.exists(dataPath) || Files.exists(metadataPath)) {
+            throw new FileAlreadyExistsException(
+                    "Database already exists: " + filePath
+            );
+        }
+
+        return new DynHashFile<>(
+                filePath,
+                blockCapacity,
+                hashBitCount,
+                prototype,
+                new ExternalNode(NO_ADDRESS),
+                new BitSet()
+        );
+    }
+
+    public static <T extends IRecord<T>> DynHashFile<T> open(
+            String filePath,
+            T prototype
+    ) throws IOException {
+        Metadata metadata = new MetadataManager(
+                Path.of(filePath + ".meta")
+        ).load();
+
+        long fileLength = Files.size(Path.of(filePath));
+
+        if (fileLength != metadata.fileLength()) {
+            throw new IOException("Data file length does not match metadata");
+        }
+
+        int blockSize =
+                new Block<>(metadata.blockCapacity(), prototype).getSize();
+
+        if (blockSize != metadata.blockSize()) {
+            throw new IOException("Record size does not match metadata");
+        }
+
+        return new DynHashFile<>(
+                filePath,
+                metadata.blockCapacity(),
+                metadata.hashBitCount(),
+                prototype,
+                metadata.trieRoot(),
+                metadata.freeBlocks()
+        );
     }
 
     /**
@@ -112,6 +178,40 @@ public class DynHashFile<T extends IRecord<T>> {
             }
             node = replacement;
         }
+    }
+
+    public T delete(T key) throws IOException {
+        Objects.requireNonNull(key);
+
+        ExternalNode leaf = this.findExternalNode(key.getHash());
+
+        if (leaf.getAddress() == NO_ADDRESS) {
+            return null;
+        }
+
+        Block<T> block = this.readBlock(leaf.getAddress());
+        T deleted = block.delete(key);
+
+        if (deleted == null) {
+            return null;
+        }
+
+        if (block.isEmpty()) {
+            freeBlock(leaf.getAddress());
+            leaf.setAddress(NO_ADDRESS);
+        }
+
+        leaf.setRecordCount(block.getValidCount());
+
+        this.mergeBlocks(leaf, block);
+
+        if (leaf.getAddress() != NO_ADDRESS) {
+            writeBlock(leaf.getAddress(), block);
+        }
+
+        this.trimFreeBlocks();
+
+        return deleted;
     }
 
     /**
@@ -181,9 +281,50 @@ public class DynHashFile<T extends IRecord<T>> {
     }
 
     private long allocateBlock() throws IOException {
+        int index = freeBlocks.nextSetBit(0);
+
+        if (index >= 0) {
+            freeBlocks.clear(index);
+            return (long) index * blockSize;
+        }
+
         long address = file.length();
         file.setLength(address + blockSize);
         return address;
+    }
+
+    private void trimFreeBlocks() throws IOException {
+        int blockCount = Math.toIntExact(file.length() / blockSize);
+        int newBlockCount = blockCount;
+
+        while (newBlockCount > 0
+                && freeBlocks.get(newBlockCount - 1)) {
+            newBlockCount--;
+        }
+
+        if (newBlockCount == blockCount) {
+            return;
+        }
+
+        long newLength = (long) newBlockCount * blockSize;
+        file.setLength(newLength);
+
+        freeBlocks.clear(newBlockCount, blockCount);
+    }
+
+    private void freeBlock(long address) throws IOException {
+        if (address < 0 
+                || address % blockSize != 0 
+                || address >= file.length()) {
+            throw new IllegalArgumentException("Invalid block address: " + address);
+        }
+
+        int index = Math.toIntExact(address / blockSize);
+
+        if (freeBlocks.get(index)) {
+            throw new IllegalStateException("Block is already free");
+        }
+        freeBlocks.set(index);
     }
 
     /**
@@ -233,17 +374,107 @@ public class DynHashFile<T extends IRecord<T>> {
         ExternalNode rightLeaf = new ExternalNode(rightAddress);
         rightLeaf.setRecordCount(rightBlock.getValidCount());
 
-        return new InternalNode(leftLeaf, rightLeaf);
+        return new InternalNode(leaf.getParent(), leftLeaf, rightLeaf);
     }
 
+    private void mergeBlocks(ExternalNode leaf, Block<T> block) throws IOException {
+        while (leaf.getParent() != null) {
+            InternalNode parent = leaf.getParent();
+
+            TrieNode siblingNode = parent.getLeft() == leaf ? parent.getRight() : parent.getLeft();
+
+            if (!(siblingNode instanceof ExternalNode sibling)) {
+                break;
+            }
+
+            if (block.getValidCount() + sibling.getRecordCount() > this.blockCapacity) {
+                break;
+            }
+
+            long leafAddress = leaf.getAddress();
+            long siblingAddress = sibling.getAddress();
+
+            if (siblingAddress != NO_ADDRESS) {
+                Block<T> siblingBlock = readBlock(siblingAddress);
+
+                for (int i = 0; i < siblingBlock.getValidCount(); i++) {
+                    if (!block.insert(siblingBlock.getRecord(i))) {
+                        throw new IllegalStateException("Insert failed on merge");
+                    }
+                }
+            }
+            
+            long mergedAddress;
+
+            if (leafAddress == NO_ADDRESS) {
+                mergedAddress = siblingAddress;
+            } else if (siblingAddress == NO_ADDRESS) {
+                mergedAddress = leafAddress;
+            } else {
+                mergedAddress = Math.min(leafAddress, siblingAddress);
+            }
+
+            InternalNode grandparent = parent.getParent();
+
+            leaf.setAddress(mergedAddress);
+            leaf.setRecordCount(block.getValidCount());
+
+            if (grandparent == null) {
+                trieRoot = leaf;
+                leaf.setParent(null);
+            } else {
+                grandparent.replaceChild(parent, leaf);
+            }
+
+            if (leafAddress != NO_ADDRESS && leafAddress != mergedAddress) {
+                freeBlock(leafAddress);
+            }
+
+            if (siblingAddress != NO_ADDRESS && siblingAddress != mergedAddress) {
+                freeBlock(siblingAddress);
+            }
+            
+        }
+    }
+
+    @Override
     public void close() throws IOException {
-        this.file.close();
+        if (closed) {
+            return;
+        }
+
+        try (RandomAccessFile resource = file) {
+            saveMetadata();
+        } finally {
+            closed = true;
+        }
+    }
+
+    private void saveMetadata() throws IOException {
+        file.getFD().sync();
+
+        metadataManager.save(new Metadata(
+                blockCapacity,
+                blockSize,
+                hashBitCount,
+                file.length(),
+                freeBlocks,
+                trieRoot
+        ));
     }
 
     public List<T> getAllRecords() throws IOException {
         List<T> records = new LinkedList<>();
 
-        for (long address = 0; address < this.file.length(); address += blockSize) {
+        long fileLength = this.file.length();
+
+        for (long address = 0; address < fileLength; address += blockSize) {
+            int index = Math.toIntExact(address / blockSize);
+
+            if (freeBlocks.get(index)) {
+                continue;
+            }
+            
             Block<T> block = readBlock(address);
 
             for (int i = 0; i < block.getValidCount(); i++) {
@@ -269,11 +500,18 @@ public class DynHashFile<T extends IRecord<T>> {
         writer.write("Kapacita bloku: " + blockCapacity + nl);
 
         for (long address = 0; address < fileLength; address += blockSize) {
-            Block<T> block = readBlock(address);
-            int validCount = block.getValidCount();
-            totalRecords += validCount;
+            int index = Math.toIntExact(address / blockSize);
 
             writer.write(nl + "Blok na adrese " + address + nl);
+
+            if (freeBlocks.get(index)) {
+                writer.write("<volny blok>" + nl);
+                continue;
+            }
+
+            Block<T> block = readBlock(address);
+            totalRecords += block.getValidCount();
+
             writer.write(block.toString());
         }
 

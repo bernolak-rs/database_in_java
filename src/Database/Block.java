@@ -82,6 +82,22 @@ public class Block<T extends IRecord<T>> {
         return null;
     }
 
+    public T delete(T key) {
+        Objects.requireNonNull(key);
+
+        for (int i = 0; i < this.validCount; i++) {
+            if (this.records[i].keyEquals(key)) {
+                T recordToDelete = this.records[i];
+                
+                this.records[i] = this.records[this.validCount - 1];
+                this.records[--this.validCount] = null;
+
+                return recordToDelete;
+            } 
+        }
+        return null;
+    }
+
     /**
      * AI DOKUMENTACIA 2.4
      */
