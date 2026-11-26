@@ -11,6 +11,9 @@ public class TesterCLI {
     private int checkEvery = 100;
     private int size = 10_000;
     private int seeds = 1;
+    private int target = 0;
+    private int amplitude = 10;
+    private int operations = 10_000;
 
     public void start() {
         System.out.println("Tester Dynamickeho Hashovacieho Suboru");
@@ -63,6 +66,15 @@ public class TesterCLI {
             case "check":
                 this.checkEvery = TesterCLI.integerArgument(parts, 1);
                 break;
+            case "target":
+                this.target = TesterCLI.integerArgument(parts, 0);
+                break;
+            case "amplitude":
+                this.amplitude = TesterCLI.integerArgument(parts, 1);
+                break;
+            case "operations":
+                this.operations = TesterCLI.integerArgument(parts, 0);
+                break;
             case "run":
                 this.runTests();
                 return true;
@@ -106,6 +118,9 @@ public class TesterCLI {
                 + ", size=" + this.size
                 + ", check every=" + this.checkEvery
                 + ", seeds=" + this.seeds
+                + ", target=" + this.target
+                + ", amplitude=" + this.amplitude
+                + ", operations=" + this.operations
                 );
     }
 
@@ -113,9 +128,12 @@ public class TesterCLI {
         System.out.println("""
             run                 Spusti test s aktuálnymi nastaveniami
             seed N              Nastav počiatočný seed alebo vyber náhodný
-            size N              Počet bodov (N >= 0)
-            seeds N             Počet vykonananych testov (N >= 0)
-            check N             Kontrola každých N vložení (N >= 1)
+            size N              Počet záznamov pred osciláciou (N >= 0)
+            seeds N             Počet vykonaných testov (N >= 1)
+            check N             Kontrola každých N operácií a na hraniciach oscilácie (N >= 1)
+            target N            Počet záznamov, okolo ktorého oscilovať (N >= 0)
+            amplitude N         Odchýlka od cieľa; dolná hranica je aspoň 0 (N >= 1)
+            operations N        Počet insert/delete operácií oscilácie; 0 ju vypne
             show                Zobraz nastavenia
             help|h|?            Zobraz príkazy
             exit|q|quit         Ukonči tester
@@ -131,7 +149,10 @@ public class TesterCLI {
             DynHashTester tester = new DynHashTester(
                 testSeed, 
                 this.checkEvery, 
-                this.size
+                this.size,
+                this.target,
+                this.amplitude,
+                this.operations
             );
 
             try {
