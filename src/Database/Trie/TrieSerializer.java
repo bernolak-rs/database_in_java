@@ -3,40 +3,72 @@ package Database.Trie;
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
+import java.util.LinkedList;
 
 public final class TrieSerializer {
     private TrieSerializer() {}
 
-    public static void write(DataOutput output, TrieNode node)
-            throws IOException {
-        if (node instanceof InternalNode internal) {
-            output.writeByte(0);
-            write(output, internal.getLeft());
-            write(output, internal.getRight());
-        } else {
-            ExternalNode leaf = (ExternalNode) node;
+    public static void write(DataOutput output, TrieNode node) throws IOException {
+        LinkedList<TrieNode> stack = new LinkedList<>();
+        stack.addFirst(node);
 
-            output.writeByte(1);
-            output.writeLong(leaf.getAddress());
-            output.writeLong(leaf.getRecordCount());
+        while (!stack.isEmpty()) {
+            TrieNode current = stack.removeFirst();            
+            
+            if (current instanceof InternalNode internal) {
+                output.writeByte(0);
+                stack.addFirst(internal.getRight());
+                stack.addFirst(internal.getLeft());
+            } else {
+                ExternalNode leaf = (ExternalNode) current;
+
+                output.writeByte(1);
+                output.writeLong(leaf.getAddress());
+                output.writeLong(leaf.getRecordCount());
+            }
         }
     }
 
     public static TrieNode read(DataInput input) throws IOException {
-        return switch (input.readByte()) {
-            case 0 -> new InternalNode(
-                    null,
-                    read(input),
-                    read(input)
-            );
+        class ReadFrame {
+            private TrieNode left;
+        }
 
-            case 1 -> {
-                ExternalNode leaf = new ExternalNode(input.readLong());
-                leaf.setRecordCount(input.readLong());
-                yield leaf;
+        LinkedList<ReadFrame> stack = new LinkedList<>();
+
+        while (true) {
+            TrieNode current;
+
+            switch (input.readByte()) {
+                case 0 -> {
+                    stack.addFirst(new ReadFrame());
+                    continue;
+                }
+
+                case 1  -> {
+                    ExternalNode leaf = new ExternalNode(input.readLong());
+                    leaf.setRecordCount(input.readLong());
+                    current = leaf;
+                }
+
+                default -> throw new IOException("Unknown trie node type");
             }
 
-            default -> throw new IOException("Unknown trie node type");
-        };
+            while (!stack.isEmpty()) {
+                ReadFrame frame = stack.peekFirst();
+
+                if (frame.left == null) {
+                    frame.left = current;
+                    break;
+                }
+
+                stack.removeFirst();
+                current = new InternalNode(null, frame.left, current);
+            }
+
+            if (stack.isEmpty()) {
+                return current;
+            }
+        }
     }
 }
