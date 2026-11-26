@@ -66,10 +66,11 @@ public class DynHashTester {
         Path path = directory.resolve("data.bin");
 
         try {
-            DynHashFile<TestRecord> data = DynHashFile.create(
-                path.toString(), 3, Integer.SIZE, new TestRecord()
-            );
-            try {
+            try (DynHashFile<TestRecord> data = DynHashFile.create(
+                    path.toString(), 
+                    3, 
+                    Integer.SIZE, 
+                    new TestRecord())) {
                 try {
                     testInsert(data);
                     System.out.println("Insert test passed: " + expected.size() + " records");
@@ -100,9 +101,11 @@ public class DynHashTester {
                     }
                     throw e;
                 }
-            } finally {
-                data.close();
             }
+
+            testReopen(path);
+            testReopen(path);
+            System.out.println("Reopen tests passed");
         } finally {
             Files.deleteIfExists(path);
             Files.deleteIfExists(directory.resolve("data.bin.meta"));
@@ -295,6 +298,17 @@ public class DynHashTester {
         }
         if (data.delete(key) != null) {
             throw new AssertionError("Repeated delete returned a record: " + record);
+        }
+    }
+
+    private void testReopen(Path path) throws IOException {
+        try (DynHashFile<TestRecord> data = DynHashFile.open(path.toString(), new TestRecord())) {
+            check(data);
+            testFind(data);
+            testFindNonExist(data);
+            if (operationsCount < 0) {
+                testOscillation(data, target, amplitude, operationsCount);
+            }
         }
     }
 }
