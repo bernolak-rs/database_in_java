@@ -437,7 +437,7 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
      * AI DOKUMENTACIA 4.2
      */
     private void mergeBlocks(ExternalNode leaf, Block<T> block) throws IOException {
-        final double mergeCondition = 0.75d;
+        final double mergeCondition = 0.5d;
 
         while (leaf.getParent() != null) {
             InternalNode parent = leaf.getParent();

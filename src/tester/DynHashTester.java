@@ -15,7 +15,7 @@ import java.util.Set;
 import Database.DynHashFile;
 
 /**
- * AI DOKUMENTACIA 3.2
+ * AI DOKUMENTACIA 3.2, 4.12
  */
 public class DynHashTester {
     
@@ -60,6 +60,9 @@ public class DynHashTester {
         this.operationsCount = operationsCount;
     }
 
+    /**
+     * AI DOKUMENTACIA 4.12
+     */
     public void run() throws IOException {
         expected.clear();
         Path directory = Files.createTempDirectory("dyn-hash-test-");
@@ -218,6 +221,9 @@ public class DynHashTester {
         }
     }
 
+    /**
+     * AI DOKUMENTACIA 4.12
+     */
     private void testOscillation(DynHashFile<TestRecord> data, int target, int amplitude, int operationsCount) throws IOException {
         int lowerBound = Math.max(0, target - amplitude);
         int upperBound = target + amplitude;
@@ -265,6 +271,9 @@ public class DynHashTester {
         testFind(data);
     }
 
+    /**
+     * AI DOKUMENTACIA 4.12
+     */
     private void insertRandom(DynHashFile<TestRecord> data, Set<Integer> usedIds) throws IOException {
         int id;
         do {
@@ -279,6 +288,9 @@ public class DynHashTester {
         expected.add(record);
     }
 
+    /**
+     * AI DOKUMENTACIA 4.1
+     */
     private void deleteRandom(DynHashFile<TestRecord> data, Set<Integer> usedIds) throws IOException {
         int index = random.nextInt(expected.size());
         TestRecord record = expected.get(index);

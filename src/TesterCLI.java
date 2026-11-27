@@ -4,7 +4,7 @@ import java.util.Scanner;
 import tester.DynHashTester;
 
 /**
- * AI DOKUMENTACIA 3.4
+ * AI DOKUMENTACIA 3.4, 4.12
  */
 public class TesterCLI {
     private long seed = 1L;
@@ -46,6 +46,9 @@ public class TesterCLI {
         }
     }
 
+    /**
+     * AI DOKUMENTACIA 4.12
+     */
      private boolean handleCommand(String line) {
         String[] parts = line.split("\\s+");
         String command = parts[0].toLowerCase();
@@ -113,6 +116,9 @@ public class TesterCLI {
         return value;
     }
 
+    /**
+     * AI DOKUMENTACIA 4.12
+     */
     private void printSettings() {
         System.out.println("seed=" + this.seed
                 + ", size=" + this.size
@@ -124,6 +130,9 @@ public class TesterCLI {
                 );
     }
 
+    /**
+     * AI DOKUMENTACIA 4.12
+     */
     private static void printHelp() {
         System.out.println("""
             run                 Spusti test s aktuálnymi nastaveniami
@@ -140,6 +149,9 @@ public class TesterCLI {
         """);
     }
 
+    /**
+     * AI DOKUMENTACIA 4.12
+     */
     private void runTests() {
         this.printSettings();
 
