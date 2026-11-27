@@ -18,7 +18,12 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * AI DOKUMENTACIA 2.1, 2.3. 2.6
+ * Dynamic hash file implementation with binary trie that manages blocks.
+ * Database is persistant due to metadata and trie being stored in file on db close
+ * 
+ * @param <T> fixed size record type stored in database
+ * 
+ * AI DOKUMENTACIA 2.1, 2.3. 2.6, 4.8
  */
 public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
     private static final long NO_ADDRESS = -1L;
@@ -35,6 +40,8 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
     private boolean closed;
 
     /**
+     * Constructs dynamic hash file from supplied Trie and free blocks
+     * 
      * AI DOKUMENTACIA 2.7
      */
     private DynHashFile(String filePath, int blockCapacity, int hashBitCount, T prototype, TrieNode trieRoot, BitSet freeBlocks) throws IOException {
@@ -63,6 +70,11 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         this.file = new RandomAccessFile(filePath, "rw");
     }
 
+    /**
+     * Creates new database
+     * 
+     * AI DOKUMENTACIA 4.11
+     */
     public static <T extends IRecord<T>> DynHashFile<T> create(
             String filePath, 
             int blockCapacity, 
@@ -73,9 +85,7 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         Path metadataPath = Path.of(filePath + ".meta");
 
         if (Files.exists(dataPath) || Files.exists(metadataPath)) {
-            throw new FileAlreadyExistsException(
-                    "Database already exists: " + filePath
-            );
+            throw new FileAlreadyExistsException("Database already exists: " + filePath);
         }
 
         return new DynHashFile<>(
@@ -88,13 +98,16 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         );
     }
 
+    /**
+     * Opens and restores database from metadata
+     * 
+     * AI DOKUMENTACIA 4.11
+     */
     public static <T extends IRecord<T>> DynHashFile<T> open(
             String filePath,
             T prototype
     ) throws IOException {
-        Metadata metadata = new MetadataManager(
-                Path.of(filePath + ".meta")
-        ).load();
+        Metadata metadata = new MetadataManager(Path.of(filePath + ".meta")).load();
 
         long fileLength = Files.size(Path.of(filePath));
 
@@ -102,8 +115,7 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
             throw new IOException("Data file length does not match metadata");
         }
 
-        int blockSize =
-                new Block<>(metadata.blockCapacity(), prototype).getSize();
+        int blockSize = new Block<>(metadata.blockCapacity(), prototype).getSize();
 
         if (blockSize != metadata.blockSize()) {
             throw new IOException("Record size does not match metadata");
@@ -120,6 +132,9 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
     }
 
     /**
+     * Inserts a record, splitting full blocks until space it finds free space
+     * @return true if inserted, false if the key already exists
+     * 
      * AI DOKUMENTACIA 2.8
      */
     public boolean insert(T record) throws IOException {
@@ -180,6 +195,13 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         }
     }
 
+    /**
+     * Removes a record and returns it
+     * Merges siblings if possible and deallocates free trailing blocks
+     * @return removed record or null if key wasnt found
+     * 
+     * AI DOKUMENTACIA 4.2, 4.3
+     */
     public T delete(T key) throws IOException {
         Objects.requireNonNull(key);
 
@@ -215,6 +237,10 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
     }
 
     /**
+     * Finds a record and returns it
+     * Searches through trie for address and sequentially looks for a record in block
+     * @return record T
+     * 
      * AI DOKUMENTACIA 2.9, 2.10
      */
     public T find(T key) throws IOException {
@@ -232,6 +258,9 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
     }
 
     /**
+     * Traverses trie and finds external node containing address
+     * @return node with address
+     * 
      * AI DOKUMENTACIA 2.10
      */
     private ExternalNode findExternalNode(BitSet hash) {
@@ -249,6 +278,9 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
     }
 
     /**
+     * Reads and deserializes block at given address offset
+     * @return block at the address
+     * 
      * AI DOKUMENTACIA 2.10
      */
     private Block<T> readBlock(long address) throws IOException {
@@ -269,6 +301,9 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         return block;
     }
 
+    /**
+     * Serializes block and writes it at the given address offset
+     */
     private void writeBlock(long address, Block<T> block) throws IOException {
         Objects.requireNonNull(block);
 
@@ -280,6 +315,14 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         file.write(block.getBytes());
     }
 
+    /**
+     * Either return lowest free block address or extends file 
+     * and returns new address
+     * 
+     *  AI DOKUMENTACIA 4.1
+     * @return byte offset of the allocated block
+     * @throws IOException
+     */
     private long allocateBlock() throws IOException {
         int index = freeBlocks.nextSetBit(0);
 
@@ -293,6 +336,11 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         return address;
     }
 
+    /**
+     * Deallocates free blocks at the end of a file
+     * 
+     * AI DOKUMENTACIA 4.5
+     */
     private void trimFreeBlocks() throws IOException {
         int blockCount = Math.toIntExact(file.length() / blockSize);
         int newBlockCount = blockCount;
@@ -312,6 +360,11 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         freeBlocks.clear(newBlockCount, blockCount);
     }
 
+    /**
+     * Marks block as available for future use
+     * 
+     * AI DOKUMENTACIA 4.1
+     */
     private void freeBlock(long address) throws IOException {
         if (address < 0 
                 || address % blockSize != 0 
@@ -328,6 +381,8 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
     }
 
     /**
+     * Splits full block using next hash bit and creates two children - leafs
+     * 
      * AI DOKUMENTACIA 2.11
      */
     private InternalNode splitBlock(ExternalNode leaf, Block<T> original, int depth) throws IOException {
@@ -377,7 +432,13 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         return new InternalNode(leaf.getParent(), leftLeaf, rightLeaf);
     }
 
+    /**
+     * Merges sibling leaves if merging condition is met
+     * AI DOKUMENTACIA 4.2
+     */
     private void mergeBlocks(ExternalNode leaf, Block<T> block) throws IOException {
+        final double mergeCondition = 0.75d;
+
         while (leaf.getParent() != null) {
             InternalNode parent = leaf.getParent();
 
@@ -387,7 +448,10 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
                 break;
             }
 
-            if (block.getValidCount() + sibling.getRecordCount() > this.blockCapacity) {
+            long combinedCount = block.getValidCount() + sibling.getRecordCount();
+            boolean hasEmptyLeaf = block.isEmpty() || sibling.getRecordCount() == 0;
+
+            if (!hasEmptyLeaf && combinedCount > blockCapacity * mergeCondition) {
                 break;
             }
 
@@ -437,6 +501,9 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         }
     }
 
+    /**
+     * Saves metadata and closes data file
+     */
     @Override
     public void close() throws IOException {
         if (closed) {
@@ -450,6 +517,9 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         }
     }
 
+    /**
+     * Syncs data to disk and saves metadata to disk 
+     */
     private void saveMetadata() throws IOException {
         file.getFD().sync();
 
@@ -463,6 +533,11 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         ));
     }
 
+    /**
+     * Returns all valid records
+     * 
+     * AI DOKUMENTACIA 4.1
+     */
     public List<T> getAllRecords() throws IOException {
         List<T> records = new LinkedList<>();
 
@@ -485,7 +560,9 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
     }
 
     /**
-     * AI DOKUMENTACIA 3.1
+     * Writes sequential diagnostic data dump for testing
+     * 
+     * AI DOKUMENTACIA 3.1, 4.4
      */
     public void printAllData(Writer writer) throws IOException {
         Objects.requireNonNull(writer);

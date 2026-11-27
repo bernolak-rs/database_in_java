@@ -5,9 +5,15 @@ import java.io.DataOutput;
 import java.io.IOException;
 import java.util.LinkedList;
 
+/**
+ * AI DOKUMENTACIA 4.10
+ */
 public final class TrieSerializer {
     private TrieSerializer() {}
 
+    /**
+     * AI DOKUMENTACIA 4.13
+     */ 
     public static void write(DataOutput output, TrieNode node) throws IOException {
         LinkedList<TrieNode> stack = new LinkedList<>();
         stack.addFirst(node);
@@ -29,6 +35,9 @@ public final class TrieSerializer {
         }
     }
 
+    /**
+     * AI DOKUMENTACIA 4.13
+     */ 
     public static TrieNode read(DataInput input) throws IOException {
         class ReadFrame {
             private TrieNode left;

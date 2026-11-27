@@ -13,6 +13,9 @@ import java.util.Objects;
 import Database.Trie.TrieNode;
 import Database.Trie.TrieSerializer;
 
+/**
+ * AI DOKUMENTACIA 4.9, 4.10
+ */
 public class MetadataManager {
     private static final int METADATA_MAGIC = 0x44484631;
     private static final int VERSION = 1;
@@ -23,6 +26,9 @@ public class MetadataManager {
         this.metadataPath = Objects.requireNonNull(metadataPath);
     }
 
+    /**
+     * AI DOKUMENTACIA 4.10
+     */
     public void save(Metadata metadata) throws IOException {
         try (DataOutputStream output = new DataOutputStream(
                 new BufferedOutputStream(
@@ -44,6 +50,9 @@ public class MetadataManager {
         }
     }
 
+    /**
+     * AI DOKUMENTACIA 4.10
+     */
     public Metadata load() throws IOException {
         try (DataInputStream input = new DataInputStream(
                 new BufferedInputStream(
