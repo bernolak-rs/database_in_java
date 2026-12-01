@@ -18,11 +18,8 @@ public class AddPOIForm extends JDialog {
     private JLabel longJLabel;
     private JButton clearButton;
     private JButton addButton;
-    private JTextField addressTextField;
-    private JLabel addressJLabel;
     private JLabel descriptionJLabel;
     private JTextArea descriptionJTextArea;
-    private JPanel addressJPanel;
     private JPanel buttonJPanel;
     private JButton generateButton;
 
@@ -52,10 +49,6 @@ public class AddPOIForm extends JDialog {
         return longJTextField.getText().trim();
     }
 
-    public String getAddress() {
-        return addressTextField.getText().trim();
-    }
-
     public String getDescription() {
         return descriptionJTextArea.getText().trim();
     }
@@ -79,7 +72,6 @@ public class AddPOIForm extends JDialog {
         enterPOINameTextField.setText("");
         latJTextField.setText("");
         longJTextField.setText("");
-        addressTextField.setText("");
         descriptionJTextArea.setText("");
     }
 
@@ -89,15 +81,13 @@ public class AddPOIForm extends JDialog {
      * @param description
      * @param latitude
      * @param longitude
-     * @param address
      */
     public void setValues(String name, String description,
-                      double latitude, double longitude, String address) {
+                      double latitude, double longitude) {
         enterPOINameTextField.setText(name);
         descriptionJTextArea.setText(description);
         latJTextField.setText(Double.toString(latitude));
         longJTextField.setText(Double.toString(longitude));
-        addressTextField.setText(address);
     }
 
     /**

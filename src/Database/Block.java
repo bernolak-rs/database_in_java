@@ -98,6 +98,18 @@ public class Block<T extends IRecord<T>> {
         return null;
     }
 
+    public boolean update(T record) {
+        Objects.requireNonNull(record);
+
+        for (int i = 0; i < this.validCount; i++) {
+            if (this.records[i].keyEquals(record)) {
+                this.records[i] = record;
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * AI DOKUMENTACIA 2.4
      */

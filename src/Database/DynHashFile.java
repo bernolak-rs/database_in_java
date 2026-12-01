@@ -257,6 +257,26 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         return block.find(key);
     }
 
+    public boolean update(T record) throws IOException {
+        Objects.requireNonNull(record);
+
+        BitSet hash = record.getHash();
+        ExternalNode leaf = findExternalNode(hash);
+
+        if (leaf.getAddress() == NO_ADDRESS) {
+            return false;
+        }
+
+        Block<T> block = readBlock(leaf.getAddress());
+
+        if (!block.update(record)) {
+            return false;
+        }
+
+        this.writeBlock(leaf.getAddress(), block);
+        return true;
+    }
+
     /**
      * Traverses trie and finds external node containing address
      * @return node with address

@@ -1,5 +1,6 @@
 package POIApp.controller;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
@@ -115,6 +116,8 @@ public class PoiController {
         } catch (NumberFormatException e) {
             this.view.showError("Enter valid coordinates");
         } catch (IllegalArgumentException e) {
+            this.view.showError(e.getMessage());
+        } catch (IOException e) {
             this.view.showError(e.getMessage());
         }
     }

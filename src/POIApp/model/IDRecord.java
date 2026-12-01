@@ -13,7 +13,9 @@ public class IDRecord implements IRecord<IDRecord> {
 
     public IDRecord() {}
 
-    public IDRecord(long id) {}
+    public IDRecord(long id) {
+        this.id = id;
+    }
 
     public IDRecord(long id, long latitude, long longitude) {
         this.id = id;
@@ -73,10 +75,13 @@ public class IDRecord implements IRecord<IDRecord> {
 
     @Override
     public String toString() {
+        String lat = String.format("%.5f", latitude / 100_000d);
+        String lon = String.format("%.5f", longitude / 100_000d);
+
         return "IDRecord{" +
                 "id=" + id +
-                ", latitude=" + latitude / 100_000d +
-                ", longitude=" + longitude / 100_000d +
+                ", latitude=" + lat +
+                ", longitude=" + lon +
                 '}';
     }
 }

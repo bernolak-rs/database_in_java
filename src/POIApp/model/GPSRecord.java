@@ -1,11 +1,14 @@
 package POIApp.model;
 
 import Database.IRecord;
+import com.sun.source.doctree.BlockTagTree;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.List;
 import java.util.Objects;
 
 public class GPSRecord implements IRecord<GPSRecord> {
@@ -25,6 +28,14 @@ public class GPSRecord implements IRecord<GPSRecord> {
         this.longitude = longitude;
     }
 
+    public long getLatitude() {
+        return latitude;
+    }
+
+    public long getLongitude() {
+        return longitude;
+    }
+
     public boolean isFull() {
         return valid1 && valid2;
     }
@@ -35,6 +46,19 @@ public class GPSRecord implements IRecord<GPSRecord> {
 
     public int getValidCount() {
         return (valid1 ? 1 : 0) + (valid2 ? 1 : 0);
+    }
+
+    public List<Poi> getPois() {
+        List<Poi> result = new ArrayList<>(2);
+
+        if (valid1) {
+            result.add(poi1);
+        }
+        if (valid2) {
+            result.add(poi2);
+        }
+
+        return result;
     }
 
     @Override
@@ -167,7 +191,7 @@ public class GPSRecord implements IRecord<GPSRecord> {
         long id, 
         String name, 
         String description
-    ) throws IOException {
+    ) {
         Poi original = find(id);
         if (original == null) {
             return false;
@@ -193,5 +217,20 @@ public class GPSRecord implements IRecord<GPSRecord> {
         }
 
         return true;
+    }
+
+    @Override
+    public String toString() {
+        String lat = String.format("%.5f", latitude / 100_000d);
+        String lon = String.format("%.5f", longitude / 100_000d);
+
+        return "GPSRecord{" +
+                "latitude=" + lat +
+                ", longitude=" + lon +
+                ", valid1=" + valid1 +
+                ", valid2=" + valid2 +
+                ", poi1=" + poi1 +
+                ", poi2=" + poi2 +
+                '}';
     }
 }

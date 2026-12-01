@@ -21,6 +21,10 @@ public class Poi {
     private LocalDateTime updatedTime;
 
     public Poi(long id, String name, long latitude, long longitude, String description, LocalDateTime createdTime, LocalDateTime updatedTime) {
+        if (name.length() > MAX_NAME_LENGTH || description.length() > MAX_DESCRIPTION_LENGTH) {
+            throw new IllegalArgumentException("Name or description exceeds max length");
+        }
+
         this.id = id;
         this.name = name;
         this.latitude = latitude;

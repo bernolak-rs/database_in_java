@@ -43,7 +43,6 @@ public class MainWindow {
                 "Longitude",
                 "Created At",
                 "Updated At",
-                "Address",
                 "Description",
         };
 
@@ -52,8 +51,6 @@ public class MainWindow {
         poiTable.setModel(this.resultsTable);
         poiTable.setDefaultEditor(Object.class, null);
 
-        String[] structOpts = {"KDTree", "QuadTree", "QuadKDTree"};
-        structComboBox.setModel(new DefaultComboBoxModel<>(structOpts));
 
         String[] searchOpts = {"Single position", "Radius", "Name in rectangle"};
         searchModeComboBox.setModel(new DefaultComboBoxModel<>(searchOpts));

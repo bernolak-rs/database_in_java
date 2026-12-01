@@ -1,14 +1,11 @@
 package POIApp.model;
 
-import POIApp.model.trees.IPoiData;
-import POIApp.model.trees.KDTreeData;
-import POIApp.model.trees.QuadKDTreeData;
-import POIApp.model.trees.QuadTreeData;
-
 import java.io.*;
 import java.text.Normalizer;
 import java.time.LocalDateTime;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 import Database.DynHashFile;
@@ -17,7 +14,7 @@ import Database.DynHashFile;
  * PoiManager is a model and database used by application
  * Manages operations on data
  */
-public class PoiManager {
+public class PoiManager implements AutoCloseable {
 
     private final DynHashFile<GPSRecord> gpsFile;
     private final DynHashFile<IDRecord> idFile;
@@ -28,17 +25,102 @@ public class PoiManager {
      * Creates PoiManager
      * @param treeType passes initial tree structure used to store POI data
      */
-    public PoiManager(TreeType treeType) {
-        this.currentTree = treeType;
-        this.poiData = this.initTree(treeType);
-        this.nextId = 1;
+    private PoiManager(DynHashFile<GPSRecord> gpsFile, DynHashFile<IDRecord> idFile, long nextId) {
+        this.gpsFile = gpsFile;
+        this.idFile = idFile;
+        this.nextId = nextId;
+    }
+
+    public static PoiManager create(
+        String gpsPath,
+        String idPath,
+        int gpsBlockCapacity,
+        int idBlockCapacity
+    ) throws IOException {
+        if (gpsBlockCapacity <= 0 || idBlockCapacity <= 0) {
+            throw new IllegalArgumentException("Block capacities must be positive");
+        }
+
+        DynHashFile<GPSRecord> gpsFile = DynHashFile.create(
+                gpsPath,
+                gpsBlockCapacity,
+                2 * Long.SIZE,
+                new GPSRecord()
+        );
+
+        try {
+            DynHashFile<IDRecord> idFile = DynHashFile.create(
+                    idPath,
+                    idBlockCapacity,
+                    Long.SIZE,
+                    new IDRecord()
+            );
+
+            return new PoiManager(gpsFile, idFile, 1L);
+        } catch (IOException | RuntimeException e) {
+            closeOnFailure(e, gpsFile);
+            throw e;
+        }
+    }
+
+    public static PoiManager open(
+            String gpsPath,
+            String idPath
+    ) throws IOException {
+        DynHashFile<GPSRecord> gpsFile = null;
+        DynHashFile<IDRecord> idFile = null;
+
+        try {
+            gpsFile = DynHashFile.open(gpsPath, new GPSRecord());
+            idFile = DynHashFile.open(idPath, new IDRecord());
+
+            long nextId = 1L;
+
+            for (IDRecord record : idFile.getAllRecords()) {
+                long id = record.getId();
+
+                if (id == Long.MAX_VALUE) {
+                    throw new IOException("No next ID available");
+                }
+
+                nextId = Math.max(nextId, id + 1);
+            }
+
+            return new PoiManager(gpsFile, idFile, nextId);
+        } catch (IOException | RuntimeException e) {
+            closeOnFailure(e, idFile, gpsFile);
+            throw e;
+        }
+    }
+
+    private static void closeOnFailure(
+            Exception cause,
+            AutoCloseable... resources
+    ) {
+        for (AutoCloseable resource : resources) {
+            if (resource == null) {
+                continue;
+            }
+
+            try {
+                resource.close();
+            } catch (Exception closeException) {
+                cause.addSuppressed(closeException);
+            }
+        }
     }
 
     /**
      * @return all POI in tree database
      */
-    public List<Poi> getAll() {
-        return this.poiData.find(-90d, 90d, -180d, 180d);
+    public List<Poi> getAll() throws IOException {
+        List<Poi> results = new LinkedList<>();
+
+        for (GPSRecord record : this.gpsFile.getAllRecords()) {
+            results.addAll(record.getPois());
+        }
+
+        return results;
     }
 
     /**
@@ -47,95 +129,37 @@ public class PoiManager {
      * @param lon longitude of a POI
      * @return List of POIs matching coordinates
      */
-    public List<Poi> findAtPosition(double lat, double lon) {
-        return poiData.find(lat, lat, lon, lon);
-    }
+    public List<Poi> findAtPosition(double lat, double lon) throws IOException {
+        if (!Double.isFinite(lat) || lat < -90 || lat > 90) {
+            throw new IllegalArgumentException("Latitude must be between -90 and 90");
+        }
 
-    /**
-     * AI DOKUMENTACIA 4.4
-     * 
-     * Finds all POIs within bounds and returns all that match name substring
-     * Non-case-sensitive and ignores diacritical marks
-     * @param minLat minimal latitude
-     * @param maxLat maximal latitude
-     * @param minLon minimal longitude
-     * @param maxLon maximal longitude
-     * @param name
-     * @return returns List of POIs that match criteria
-     */
-    public List<Poi> findByName(double minLat, double maxLat, double minLon, double maxLon, String name) {
-        List<Poi> rectPois = this.poiData.find(minLat, maxLat, minLon, maxLon);
+        if (!Double.isFinite(lon) || lon < -180 || lon > 180) {
+            throw new IllegalArgumentException("Longitude must be between -180 and 180");
+        }
 
-        String normalizedName = Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        long latitude = Math.round(lat * 100_000d);
+        long longitude = Math.round(lon * 100_000d);
 
-        return rectPois.stream().filter(
-                        poi -> Normalizer.normalize(poi.getName(), Normalizer.Form.NFD).replaceAll("\\p{M}+", "").contains(normalizedName))
-                .toList();
-    }
-
-    /**
-     * AI DOKUMENTACIA 4.1, 4.3
-     * 
-     * Finds POIs within selected radius of a selected point
-     * First finds POIs in rectangle then returns POIs only in Radius
-     * Uses Haversine formula to calculate distance between points
-     * @param lat latitude of center of a circle
-     * @param lon longitude of center of a circle
-     * @param radiusInMeters radius of a circle
-     * @return POIs lying with circle
-     */
-    public List<Poi> findInRadius(double lat, double lon, double radiusInMeters) {
-        double earthRadius = 6_371_000d;
-        double latRad = Math.toRadians(lat);
-        double angularRadius = radiusInMeters / earthRadius;
-
-        double deltaLat = Math.toDegrees(angularRadius);
-        double deltaLon = Math.toDegrees(
-            Math.asin(Math.sin(angularRadius) / Math.cos(latRad))
+        GPSRecord record = this.gpsFile.find(
+                new GPSRecord(latitude, longitude)
         );
 
-        double minLat = lat - deltaLat;
-        double maxLat = lat + deltaLat;
-        double minLon = lon - deltaLon;
-        double maxLon = lon + deltaLon;
-
-        List<Poi> rectPois = this.poiData.find(minLat, maxLat, minLon, maxLon);
-
-        return rectPois.stream().filter(
-                poi -> distanceInMeters(lat, lon, poi.getLatitude(), poi.getLongitude()) <= radiusInMeters)
-                .toList();
+        return record == null ? List.of() : record.getPois();
     }
 
-    /**
-     * AI DOKUMENTACIA 4.1, 4.2
-     * 
-     * Calculates distance between points using Haversine formula
-     * @param lat1 latitude of first point
-     * @param lon1 longitude of first point
-     * @param lat2 latitude of second point
-     * @param lon2 longitude of second point
-     * @return distance between points in meters
-     */
-    private double distanceInMeters(double lat1, double lon1, double lat2, double lon2) {
-        // Calculation of distance with haversine formula
-        final double earth_radius_meters = 6_371_000d;
+    public Poi findById(long id) throws IOException {
+        IDRecord index = this.idFile.find(new IDRecord(id));
 
-        double latDif = Math.toRadians(lat2 - lat1);
-        double lonDif = Math.toRadians(lon2 - lon1);
+        if (index == null) {
+            return null;
+        }
 
-        double sinLat = Math.sin(latDif / 2);
-        double sinLon = Math.sin(lonDif / 2);
+        GPSRecord record = this.gpsFile.find(new GPSRecord(index.getLatitude(), index.getLongitude()));
 
-        double a = sinLat * sinLat
-                + Math.cos(Math.toRadians(lat2)) * Math.cos(Math.toRadians(lat1)) * (sinLon * sinLon);
+        Poi poi = record.find(id);
 
-        // Check for double rounding error in sqrt function
-        a = a > 1 ? 1 : a;
-        a = a < 0 ? 0 : a;
-
-        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-        return earth_radius_meters * c;
+        return poi;
     }
 
     /**
@@ -147,43 +171,123 @@ public class PoiManager {
      * @param address
      * @return true if insertion was completed successfully otherwise false
      */
-    public boolean addPoi(String name, String desc, double lat, double lon, String address) {
-        Poi poi = new Poi(this.nextId, name, lat, lon, desc, address, LocalDateTime.now(), LocalDateTime.now());
+    public boolean addPoi(String name, String desc, double lat, double lon, LocalDateTime created, LocalDateTime updated) throws IOException {
 
-        try {
-            this.poiData.insert(poi);
-            this.nextId++;
-        } catch (Exception e) {
+        if (!Double.isFinite(lat) || lat < -90 || lat > 90) {
+            throw new IllegalArgumentException("Invalid latitude");
+        }
+
+        if (!Double.isFinite(lon) || lon < -180 || lon > 180) {
+            throw new IllegalArgumentException("Invalid longitude");
+        }
+
+        if (nextId <= 0 || nextId == Long.MAX_VALUE) {
+            throw new IllegalStateException("No next ID available");
+        }
+
+        Poi poi = new Poi(
+                this.nextId,
+                name,
+                Math.round(lat * 100_000d),
+                Math.round(lon * 100_000d),
+                desc,
+                created,
+                updated
+        );
+
+        return this.addPoi(poi);
+    }
+
+    public boolean addPoi(String name, String desc, double lat, double lon) throws IOException {
+        return this.addPoi(name, desc, lat, lon, LocalDateTime.now(), LocalDateTime.now());
+    }
+
+    private boolean addPoi(Poi poi) throws IOException {
+        long id = poi.getId();
+        long latitude = poi.getLatitude();
+        long longitude = poi.getLongitude();
+
+        if (id <= 0 || id == Long.MAX_VALUE) {
+            throw new IllegalArgumentException("Invalid POI ID");
+        }
+
+        GPSRecord record = gpsFile.find(
+                new GPSRecord(latitude, longitude)
+        );
+
+        boolean newPosition = record == null;
+
+        if (newPosition) {
+            record = new GPSRecord(latitude, longitude);
+        }
+
+        if (!record.insert(poi)) {
             return false;
         }
+
+        IDRecord index = new IDRecord(id, latitude, longitude);
+
+        if (!idFile.insert(index)) {
+            return false;
+        }
+
+        try {
+            boolean saved = newPosition
+                    ? gpsFile.insert(record)
+                    : gpsFile.update(record);
+
+            if (!saved) {
+                throw new IllegalStateException("Could not save GPSRecord");
+            }
+
+        } catch (IOException | RuntimeException e) {
+            try {
+                if (idFile.delete(index) == null) {
+                    throw new IOException("Could not roll back inserted IDRecord");
+                }
+            } catch (IOException | RuntimeException rollbackException) {
+                e.addSuppressed(rollbackException);
+            }
+
+            throw e;
+        }
+
+        this.nextId = Math.max(this.nextId, id + 1);
+
         return true;
     }
 
     /**
      * Updates already existing POI
-     * @param oldPoi
+     * @param id
      * @param newName
      * @param newDesc
-     * @param newLat
-     * @param newLon
-     * @param newAddress
+     * @param lat
+     * @param lon
      * @return true if update was completed successfully otherwise false
      */
-    public boolean updatePoi(Poi oldPoi, String newName, String newDesc, double newLat, double newLon, String newAddress) {
-        if (oldPoi == null || oldPoi.isDeleted()) {
+    public boolean updatePoi(long id, String newName, String newDesc, double lat, double lon) throws IOException {
+        if (!Double.isFinite(lat) || lat < -90 || lat > 90) {
+            throw new IllegalArgumentException("Latitude must be between -90 and 90");
+        }
+        if (!Double.isFinite(lon) || lon < -180 || lon > 180) {
+            throw new IllegalArgumentException("Longitude must be between -180 and 180");
+        }
+        
+        long latitude = Math.round(lat * 100_000d);
+        long longitude = Math.round(lon * 100_000d);    
+    
+        GPSRecord record = this.gpsFile.find(new GPSRecord(latitude, longitude));
+
+        if (record == null) {
             return false;
         }
 
-        Poi newPoi = new Poi(oldPoi.getId(), newName, newLat, newLon, newDesc, newAddress, oldPoi.getCreatedTime(), LocalDateTime.now());
-
-        try {
-            this.poiData.insert(newPoi);
-            oldPoi.delete();
-        } catch (Exception e) {
+        if (!record.update(id, newName, newDesc)) {
             return false;
         }
 
-        return true;
+        return this.gpsFile.update(record);
     }
 
     /**
@@ -192,55 +296,40 @@ public class PoiManager {
      * @param poi to delete
      * @return true if delete was completed successfully otherwise false
      */
-    public boolean deletePoi(Poi poi) {
-        if (poi == null) {
+    public boolean deletePoi(long id) throws IOException {
+        IDRecord index = idFile.find(new IDRecord(id));
+        if (index == null) {
             return false;
         }
 
-        if (poi.isDeleted()) {
-            return false;
+        GPSRecord record = this.gpsFile.find(new GPSRecord(index.getLatitude(), index.getLongitude()));
+
+        if (record == null || record.delete(id) == null) {
+            throw new IllegalStateException("POI index is inconsistent");
         }
 
-        poi.delete();
+        if (this.idFile.delete(index) == null) {
+            throw new IllegalStateException("Could not delete IDRecord");
+        }
+
+        try {
+            boolean saved = record.isEmpty() ? gpsFile.delete(record) != null : gpsFile.update(record);
+
+            if (!saved) {
+                throw new IllegalStateException("Could not save GPSRecord");
+            }
+        } catch (IOException | RuntimeException e) {
+            try {
+                if (!this.idFile.insert(index)) {
+                    throw new IOException("Could not restore IDRecord");
+                }
+            } catch (IOException | RuntimeException rollbackException) {
+                e.addSuppressed(rollbackException);
+            }
+            throw e;
+        }
+
         return true;
-    }
-
-    /**
-     * creates new tree according to Tree type and returns it
-     * @param newTreeType
-     * @return new tree structure
-     */
-    public IPoiData initTree(TreeType newTreeType) {
-        IPoiData newTree;
-        switch (newTreeType) {
-            case KDTree -> {
-                newTree = new KDTreeData();
-            }
-            case QuadTree -> {
-                newTree = new QuadTreeData();
-            }
-            case QuadKDTree -> {
-                newTree = new QuadKDTreeData();
-            }
-            default -> throw new IllegalArgumentException("Unknown tree type");
-        }
-        return newTree;
-    }
-
-    /**
-     * Switches current tree to a new tree type
-     * Loads data from old tree to new tree
-     * @param newTreeType
-     */
-    public void switchTree(TreeType newTreeType) {
-        IPoiData newTree = this.initTree(newTreeType);
-        List<Poi> data = this.getAll();
-
-        for (var poi : data) {
-            newTree.insert(poi);
-        }
-
-        this.poiData = newTree;
     }
 
     /**
@@ -250,16 +339,18 @@ public class PoiManager {
      */
     public void saveToCsv(String path) throws IOException {
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(path))) {
-            writer.write("id;name;description;lat;lon;address;created_at;updated_at");
+            writer.write("id;name;description;lat;lon;created_at;updated_at");
             writer.newLine();
 
             for (Poi poi : this.getAll()) {
+                String lat = String.format(Locale.ROOT, "%.5f", poi.getLatitude() / 100_000d);
+                String lon = String.format(Locale.ROOT, "%.5f", poi.getLongitude() / 100_000d);
+                
                 writer.write(poi.getId() + ";" +
                         poi.getName() + ";" +
                         poi.getDescription() + ";" +
-                        poi.getLatitude() + ";" +
-                        poi.getLongitude() + ";" +
-                        poi.getAddress() + ";" +
+                        lat + ";" +
+                        lon + ";" +
                         poi.getCreatedTime() + ";" +
                         poi.getUpdatedTime());
                 writer.newLine();
@@ -273,29 +364,26 @@ public class PoiManager {
      * @throws IOException
      */
     public void loadFromCsv(String path) throws IOException {
-        IPoiData newTree = initTree(this.currentTree);
-        long newNextId = 1;
-
         try (BufferedReader reader = new BufferedReader(new FileReader(path))) {
             reader.readLine();
             String line;
 
             while ((line = reader.readLine()) != null) {
-                Poi poi = getPoi(line);
-                newTree.insert(poi);
-
-                if (poi.getId() == Long.MAX_VALUE) {
-                    throw new IllegalArgumentException("Ran out of available ID's");
+                if (line.isBlank()) {
+                    continue;
                 }
 
-                if (poi.getId() >= newNextId) {
-                    newNextId = poi.getId() + 1;
+                try {
+                    Poi poi = getPoi(line);
+
+                    if (!this.addPoi(poi)) {
+                        throw new IllegalArgumentException("Couldnt add POI from CSV");
+                    }
+                } catch (Exception e) {
+                    throw new IOException("Couldnt load from CSV: ", e);
                 }
             }
         }
-
-        this.nextId = newNextId;
-        this.poiData = newTree;
     }
 
     /**
@@ -305,27 +393,35 @@ public class PoiManager {
      * @throws IOException
      */
     private static Poi getPoi(String line) throws IOException {
-        String[] values = line.split(";");
+        String[] values = line.split(";", -1);
 
         return switch (values.length) {
             case 3 -> new Poi(
                         Long.parseLong(values[0]),
                         "",
-                        Double.parseDouble(values[1]),
-                        Double.parseDouble(values[2]),
-                        "",
+                        Math.round(Double.parseDouble(values[1]) * 100_000d),
+                        Math.round(Double.parseDouble(values[2]) * 100_000d),
                         "",
                         LocalDateTime.now(),
                         LocalDateTime.now()
             );
 
+            case 7 -> new Poi(
+                    Long.parseLong(values[0]),
+                    values[1],
+                    Math.round(Double.parseDouble(values[3]) * 100_000d),
+                    Math.round(Double.parseDouble(values[4]) * 100_000d),
+                    values[2],
+                    LocalDateTime.parse(values[5]),
+                    LocalDateTime.parse(values[6])
+            );
+
             case 8 -> new Poi(
                     Long.parseLong(values[0]),
                     values[1],
-                    Double.parseDouble(values[3]),
-                    Double.parseDouble(values[4]),
+                    Math.round(Double.parseDouble(values[3]) * 100_000d),
+                    Math.round(Double.parseDouble(values[4]) * 100_000d),
                     values[2],
-                    values[5],
                     LocalDateTime.parse(values[6]),
                     LocalDateTime.parse(values[7])
             );
@@ -342,7 +438,7 @@ public class PoiManager {
      * @param minLon minimal longitude of possible POIs
      * @param maxLon maximal longitude of possible POIs
      */
-    public void generatePois(long seed, long count, double minLat, double maxLat, double minLon, double maxLon) {
+    public void generatePois(long seed, long count, double minLat, double maxLat, double minLon, double maxLon) throws IOException {
         Random random = new Random(seed);
 
         for (long i = 0; i < count; i++) {
@@ -350,10 +446,17 @@ public class PoiManager {
             double lon = random.nextDouble(minLon, maxLon);
 
             boolean addedPoi = this.addPoi(
-                    "", "", lat, lon, ""
+                    "", "", lat, lon
             );
             if (!addedPoi)
                 throw new IllegalArgumentException("Couldnt add POI");
+        }
+    }
+
+    @Override
+    public void close() throws Exception {
+        try (DynHashFile<IDRecord> resource = idFile) {
+            gpsFile.close();
         }
     }
 }
