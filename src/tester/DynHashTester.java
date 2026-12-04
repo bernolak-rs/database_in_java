@@ -318,7 +318,7 @@ public class DynHashTester {
             check(data);
             testFind(data);
             testFindNonExist(data);
-            if (operationsCount < 0) {
+            if (operationsCount > 0) {
                 testOscillation(data, target, amplitude, operationsCount);
             }
         }

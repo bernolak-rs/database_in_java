@@ -8,8 +8,8 @@ import javax.swing.table.DefaultTableModel;
  */
 public class MainWindow {
     private JPanel mainPanel;
-    private JTextField minLatitudeField;
-    private JTextField minLongitudeField;
+    private JTextField latitudeField;
+    private JTextField longitudeField;
     private JButton searchButton;
     private JTable poiTable;
     private JButton addButton;
@@ -22,16 +22,14 @@ public class MainWindow {
     private JPanel headJPanel;
     private JLabel structureJLabel;
     private JLabel titleJLabel;
-    private JComboBox structComboBox;
-    private JComboBox searchModeComboBox;
+    private JComboBox<String> searchModeComboBox;
     private JLabel searchModeJLabel;
     private JButton openJButton;
     private JButton saveJButton;
     private JLabel statusJLabel;
-    private JTextField nameField;
-    private JTextField radiusField;
-    private JTextField maxLatitudeField;
-    private JTextField maxLongitudeField;
+    private JTextField idField;
+    private JButton showIDDataButton;
+    private JButton showGPSDataButton;
 
     private DefaultTableModel resultsTable;
 
@@ -52,7 +50,7 @@ public class MainWindow {
         poiTable.setDefaultEditor(Object.class, null);
 
 
-        String[] searchOpts = {"Single position", "Radius", "Name in rectangle"};
+        String[] searchOpts = {"GPS", "ID"};
         searchModeComboBox.setModel(new DefaultComboBoxModel<>(searchOpts));
     }
 
@@ -63,12 +61,16 @@ public class MainWindow {
         return mainPanel;
     }
 
-    public String getMinLatitude() {
-        return minLatitudeField.getText().trim();
+    public String getLatitude() {
+        return latitudeField.getText().trim();
     }
 
-    public String getMinLongitude() {
-        return minLongitudeField.getText().trim();
+    public String getLongitude() {
+        return longitudeField.getText().trim();
+    }
+
+    public String getId() {
+        return idField.getText().trim();
     }
 
     public JButton getSearchButton() {
@@ -95,16 +97,8 @@ public class MainWindow {
         return showAllButton;
     }
 
-    public JComboBox<?> getStructComboBox() {
-        return structComboBox;
-    }
-
     public JComboBox<?> getSearchModeComboBox() {
         return searchModeComboBox;
-    }
-
-    public JLabel getSearchModeJLabel() {
-        return searchModeJLabel;
     }
 
     public JButton getOpenJButton() {
@@ -115,24 +109,8 @@ public class MainWindow {
         return saveJButton;
     }
 
-    public JLabel getStatusJLabel() {
-        return statusJLabel;
-    }
-
     public String getName() {
-        return nameField.getText().trim();
-    }
-
-    public String getRadius() {
-        return radiusField.getText().trim();
-    }
-
-    public String getMaxLatitude() {
-        return maxLatitudeField.getText().trim();
-    }
-
-    public String getMaxLongitude() {
-        return maxLongitudeField.getText().trim();
+        return idField.getText().trim();
     }
 
     public int getSelectedRow() {
@@ -151,6 +129,14 @@ public class MainWindow {
         this.statusJLabel.setText(status);
     }
 
+    public JButton getShowIDDataButton() {
+        return showIDDataButton;
+    }
+
+    public JButton getShowGPSDataButton() {
+        return showGPSDataButton;
+    }
+
     /**
      * Shows Error message
      * @param message specif error that occurred on operation
@@ -161,16 +147,10 @@ public class MainWindow {
 
     /**
      * Blocks unwanted fields based on search mode
-     * @param maxLat
-     * @param maxLon
-     * @param radius
-     * @param name
      */
-    public void setSearchFields(boolean maxLat, boolean maxLon, boolean radius, boolean name) {
-        this.maxLatitudeField.setEnabled(maxLat);
-        this.maxLongitudeField.setEnabled(maxLon);
-        this.radiusField.setEnabled(radius);
-        this.nameField.setEnabled(name);
+    public void setSearchFields(boolean lat, boolean lon, boolean id) {
+        this.latitudeField.setEnabled(lat);
+        this.longitudeField.setEnabled(lon);
+        this.idField.setEnabled(id);
     }
-
 }

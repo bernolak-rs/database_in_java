@@ -9,8 +9,8 @@ import java.util.Objects;
  * Data class representing POI
  */
 public class Poi {
-    private static final int MAX_NAME_LENGTH = 20;
-    private static final int MAX_DESCRIPTION_LENGTH = 30;
+    private static final int MAX_NAME_LENGTH = 10;
+    private static final int MAX_DESCRIPTION_LENGTH = 12;
 
     private final long id;
     private String name;
@@ -20,13 +20,19 @@ public class Poi {
     private final LocalDateTime createdTime;
     private LocalDateTime updatedTime;
 
-    public Poi(long id, String name, long latitude, long longitude, String description, LocalDateTime createdTime, LocalDateTime updatedTime) {
+    public Poi(long id, String name, long latitude, long longitude,
+               String description, LocalDateTime createdTime, LocalDateTime updatedTime) {
         if (name.length() > MAX_NAME_LENGTH || description.length() > MAX_DESCRIPTION_LENGTH) {
             throw new IllegalArgumentException("Name or description exceeds max length");
         }
 
+        if (name.isBlank()) {
+            this.name = "P" + id;
+        } else {
+            this.name = name;
+        }
+
         this.id = id;
-        this.name = name;
         this.latitude = latitude;
         this.longitude = longitude;
         this.description = description;
@@ -74,6 +80,9 @@ public class Poi {
         return 3 * Long.BYTES + (MAX_NAME_LENGTH + MAX_DESCRIPTION_LENGTH) * Character.BYTES;
     }
 
+    /**
+     * AI DOKUMENTACIA 5.1
+     */
     public byte[] getBytes() {
         ByteBuffer buffer = ByteBuffer.allocate(getSize());
 
@@ -86,6 +95,9 @@ public class Poi {
         return buffer.array();
     }
 
+    /**
+     * AI DOKUMENTACIA 5.1
+     */
     public static Poi fromBytes(byte[] bytes, long latitude, long longitude) {
         Objects.requireNonNull(bytes);
         if (bytes.length != getSize()) {
@@ -118,6 +130,9 @@ public class Poi {
         );
     }
 
+    /**
+     * AI DOKUMENTACIA 5.1
+     */
     private static void putString(ByteBuffer buffer, String value, int maxLength) {
         Objects.requireNonNull(value);
         if (value.length() > maxLength || value.indexOf('\0') >= 0) {
@@ -131,6 +146,9 @@ public class Poi {
         }
     }
 
+    /**
+     * AI DOKUMENTACIA 5.1
+     */
     private static String getString(ByteBuffer buffer, int maxLength) {
         char[] chars = new char[maxLength];
         for (int i = 0; i < maxLength; i++) {
@@ -143,5 +161,18 @@ public class Poi {
         }
 
         return new String(chars, 0, length);
+    }
+
+    @Override
+    public String toString() {
+        return "Poi{" +
+                "id=" + id +
+                ", name='" + name + '\'' +
+                ", latitude=" + latitude +
+                ", longitude=" + longitude +
+                ", description='" + description + '\'' +
+                ", createdTime=" + createdTime +
+                ", updatedTime=" + updatedTime +
+                '}';
     }
 }

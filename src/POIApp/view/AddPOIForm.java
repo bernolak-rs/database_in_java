@@ -98,5 +98,7 @@ public class AddPOIForm extends JDialog {
         titleJLabel.setText("Edit POI");
         addButton.setText("Save changes");
         generateButton.setEnabled(false);
+        this.latJTextField.setEditable(false);
+        this.longJTextField.setEditable(false);
     }
 }

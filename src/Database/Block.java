@@ -98,6 +98,10 @@ public class Block<T extends IRecord<T>> {
         return null;
     }
 
+    /**
+     * AI DOKUMENTACIA 5.7
+     */
+
     public boolean update(T record) {
         Objects.requireNonNull(record);
 

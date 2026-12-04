@@ -23,7 +23,9 @@ public class PoiManager implements AutoCloseable {
 
     /**
      * Creates PoiManager
-     * @param treeType passes initial tree structure used to store POI data
+     * @param gpsFile
+     * @param idFile
+     * @param nextId
      */
     private PoiManager(DynHashFile<GPSRecord> gpsFile, DynHashFile<IDRecord> idFile, long nextId) {
         this.gpsFile = gpsFile;
@@ -31,12 +33,11 @@ public class PoiManager implements AutoCloseable {
         this.nextId = nextId;
     }
 
-    public static PoiManager create(
-        String gpsPath,
-        String idPath,
-        int gpsBlockCapacity,
-        int idBlockCapacity
-    ) throws IOException {
+    /**
+     * AI DOKUMENTACIA 5.4
+     */
+    public static PoiManager create(String gpsPath, String idPath,
+                                    int gpsBlockCapacity, int idBlockCapacity) throws IOException {
         if (gpsBlockCapacity <= 0 || idBlockCapacity <= 0) {
             throw new IllegalArgumentException("Block capacities must be positive");
         }
@@ -63,10 +64,10 @@ public class PoiManager implements AutoCloseable {
         }
     }
 
-    public static PoiManager open(
-            String gpsPath,
-            String idPath
-    ) throws IOException {
+    /**
+     * AI DOKUMENTACIA 5.4
+     */
+    public static PoiManager open(String gpsPath, String idPath) throws IOException {
         DynHashFile<GPSRecord> gpsFile = null;
         DynHashFile<IDRecord> idFile = null;
 
@@ -93,10 +94,10 @@ public class PoiManager implements AutoCloseable {
         }
     }
 
-    private static void closeOnFailure(
-            Exception cause,
-            AutoCloseable... resources
-    ) {
+    /**
+     * AI DOKUMENTACIA 5.4
+     */
+    private static void closeOnFailure(Exception cause, AutoCloseable... resources) {
         for (AutoCloseable resource : resources) {
             if (resource == null) {
                 continue;
@@ -124,6 +125,7 @@ public class PoiManager implements AutoCloseable {
     }
 
     /**
+     * AI DOKUMENTACIA 5.6
      * Finds all POIs matching parameters
      * @param lat latitude of a POI
      * @param lon longitude of a POI
@@ -163,12 +165,12 @@ public class PoiManager implements AutoCloseable {
     }
 
     /**
+     * AI DOKUMENTACIA 5.7
      * Creates POI and inserts it into Tree data structure
      * @param name
      * @param desc
      * @param lat
      * @param lon
-     * @param address
      * @return true if insertion was completed successfully otherwise false
      */
     public boolean addPoi(String name, String desc, double lat, double lon, LocalDateTime created, LocalDateTime updated) throws IOException {
@@ -202,6 +204,12 @@ public class PoiManager implements AutoCloseable {
         return this.addPoi(name, desc, lat, lon, LocalDateTime.now(), LocalDateTime.now());
     }
 
+    /**
+     * AI DOKUMENTACIA 5.7
+     * @param poi
+     * @return
+     * @throws IOException
+     */
     private boolean addPoi(Poi poi) throws IOException {
         long id = poi.getId();
         long latitude = poi.getLatitude();
@@ -258,6 +266,7 @@ public class PoiManager implements AutoCloseable {
     }
 
     /**
+     * AI DOKUMENTACIA 5.9
      * Updates already existing POI
      * @param id
      * @param newName
@@ -291,10 +300,12 @@ public class PoiManager implements AutoCloseable {
     }
 
     /**
+     * AI DOKUMENTACIA 5.10
      * Soft deletes POI from tree
      * sets internal attribute to deleted
-     * @param poi to delete
-     * @return true if delete was completed successfully otherwise false
+     * @param id
+     * @return
+     * @throws IOException
      */
     public boolean deletePoi(long id) throws IOException {
         IDRecord index = idFile.find(new IDRecord(id));
@@ -342,19 +353,7 @@ public class PoiManager implements AutoCloseable {
             writer.write("id;name;description;lat;lon;created_at;updated_at");
             writer.newLine();
 
-            for (Poi poi : this.getAll()) {
-                String lat = String.format(Locale.ROOT, "%.5f", poi.getLatitude() / 100_000d);
-                String lon = String.format(Locale.ROOT, "%.5f", poi.getLongitude() / 100_000d);
-                
-                writer.write(poi.getId() + ";" +
-                        poi.getName() + ";" +
-                        poi.getDescription() + ";" +
-                        lat + ";" +
-                        lon + ";" +
-                        poi.getCreatedTime() + ";" +
-                        poi.getUpdatedTime());
-                writer.newLine();
-            }
+            this.gpsFile.writeToCsv(writer, GPSRecord::poisToString);
         }
     }
 
@@ -377,10 +376,11 @@ public class PoiManager implements AutoCloseable {
                     Poi poi = getPoi(line);
 
                     if (!this.addPoi(poi)) {
-                        throw new IllegalArgumentException("Couldnt add POI from CSV");
+                        System.out.println(poi.toString());
+                        throw new IllegalArgumentException("Couldnt add POI from CSV: " + poi.getId());
                     }
                 } catch (Exception e) {
-                    throw new IOException("Couldnt load from CSV: ", e);
+                    throw new IOException("Couldnt load from CSV: " + e.getMessage(), e);
                 }
             }
         }
@@ -438,7 +438,8 @@ public class PoiManager implements AutoCloseable {
      * @param minLon minimal longitude of possible POIs
      * @param maxLon maximal longitude of possible POIs
      */
-    public void generatePois(long seed, long count, double minLat, double maxLat, double minLon, double maxLon) throws IOException {
+    public void generatePois(long seed, long count, double minLat,
+                             double maxLat, double minLon, double maxLon) throws IOException {
         Random random = new Random(seed);
 
         for (long i = 0; i < count; i++) {
@@ -453,10 +454,31 @@ public class PoiManager implements AutoCloseable {
         }
     }
 
+    /**
+     * AI DOKUMENTACIA 5.5
+     */
     @Override
     public void close() throws Exception {
         try (DynHashFile<IDRecord> resource = idFile) {
             gpsFile.close();
         }
+    }
+
+    /**
+     * Print for testing and to check correctness of a DB structure
+     * @param writer
+     * @throws IOException
+     */
+    public void printGPSData(Writer writer) throws IOException {
+        this.gpsFile.printAllData(writer);
+    }
+
+    /**
+     * Print for testing and to check correctness of a DB structure
+     * @param writer
+     * @throws IOException
+     */
+    public void printIDData(Writer writer) throws IOException {
+        this.idFile.printAllData(writer);
     }
 }

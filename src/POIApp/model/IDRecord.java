@@ -4,6 +4,7 @@ import Database.IRecord;
 
 import java.nio.ByteBuffer;
 import java.util.BitSet;
+import java.util.Locale;
 import java.util.Objects;
 
 public class IDRecord implements IRecord<IDRecord> {
@@ -75,8 +76,8 @@ public class IDRecord implements IRecord<IDRecord> {
 
     @Override
     public String toString() {
-        String lat = String.format("%.5f", latitude / 100_000d);
-        String lon = String.format("%.5f", longitude / 100_000d);
+        String lat = String.format(Locale.ROOT, "%.5f", this.getLatitude() / 100_000d);
+        String lon = String.format(Locale.ROOT, "%.5f", this.getLongitude() / 100_000d);
 
         return "IDRecord{" +
                 "id=" + id +

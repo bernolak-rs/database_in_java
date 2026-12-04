@@ -16,6 +16,7 @@ import java.util.BitSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Dynamic hash file implementation with binary trie that manages blocks.
@@ -257,6 +258,13 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         return block.find(key);
     }
 
+    /**
+     * @param record
+     * @return
+     * @throws IOException
+     *
+     * AI DOKUMENTACIA 5.7, 5.8
+     */
     public boolean update(T record) throws IOException {
         Objects.requireNonNull(record);
 
@@ -613,6 +621,26 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         }
 
         writer.write(nl + "Pocet zaznamov spolu: " + totalRecords + nl);
+        writer.flush();
+    }
+
+    public void writeToCsv(Writer writer, Function<T, String> recordToString) throws IOException {
+        Objects.requireNonNull(writer);
+
+        long fileLength = file.length();
+        for (long address = 0; address < fileLength; address += blockSize) {
+            int index = Math.toIntExact(address / blockSize);
+
+            if (freeBlocks.get(index)) {
+                continue;
+            }
+
+            Block<T> block = readBlock(address);
+
+            for (int i = 0; i < block.getValidCount(); i++) {
+                writer.write(recordToString.apply(block.getRecord(i)));
+            }
+        }
         writer.flush();
     }
 }

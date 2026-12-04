@@ -6,11 +6,11 @@ import com.sun.source.doctree.BlockTagTree;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.BitSet;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
+/**
+ * AI DOKUMENTACIA 5.3
+ */
 public class GPSRecord implements IRecord<GPSRecord> {
     private long latitude;
     private long longitude;
@@ -48,6 +48,9 @@ public class GPSRecord implements IRecord<GPSRecord> {
         return (valid1 ? 1 : 0) + (valid2 ? 1 : 0);
     }
 
+    /**
+     * AI DOKUMENTACIA 5.6
+     */
     public List<Poi> getPois() {
         List<Poi> result = new ArrayList<>(2);
 
@@ -66,6 +69,9 @@ public class GPSRecord implements IRecord<GPSRecord> {
         return 2 * Long.BYTES + 2 * Byte.BYTES + 2 * Poi.getSize();
     }
 
+    /**
+     * AI DOKUMENTACIA 5.2
+     */
     @Override
     public byte[] getBytes() {
         ByteBuffer buffer = ByteBuffer.allocate(getSize());
@@ -81,6 +87,9 @@ public class GPSRecord implements IRecord<GPSRecord> {
         return buffer.array();
     }
 
+    /**
+     * AI DOKUMENTACIA 5.2
+     */
     @Override
     public void fromBytes(byte[] bytes) {
         Objects.requireNonNull(bytes);
@@ -109,11 +118,17 @@ public class GPSRecord implements IRecord<GPSRecord> {
                 : null;
     }
 
+    /**
+     * AI DOKUMENTACIA 5.2
+     */
     @Override
     public GPSRecord newRecord() {
         return new GPSRecord();
     }
 
+    /**
+     * AI DOKUMENTACIA 5.2
+     */
     @Override
     public BitSet getHash() {
         BitSet hash = new BitSet(2 * Long.SIZE);
@@ -187,11 +202,10 @@ public class GPSRecord implements IRecord<GPSRecord> {
         return null;
     }
 
-    public boolean update(
-        long id, 
-        String name, 
-        String description
-    ) {
+    /**
+     * AI DOKUMENTACIA 5.3
+     */
+    public boolean update(long id, String name, String description) {
         Poi original = find(id);
         if (original == null) {
             return false;
@@ -232,5 +246,26 @@ public class GPSRecord implements IRecord<GPSRecord> {
                 ", poi1=" + poi1 +
                 ", poi2=" + poi2 +
                 '}';
+    }
+
+    /**
+     * Builds string out of POIs at this coordinates
+     * @return formated string
+     */
+     public String poisToString() {
+        StringBuilder result = new StringBuilder();
+
+        for (Poi poi : this.getPois()) {
+            String lat = String.format(Locale.ROOT, "%.5f", poi.getLatitude() / 100_000d);
+            String lon = String.format(Locale.ROOT, "%.5f", poi.getLongitude() / 100_000d);
+            result.append(poi.getId()).append(';')
+                    .append(poi.getName()).append(';')
+                    .append(poi.getDescription()).append(';')
+                    .append(lat).append(';')
+                    .append(lon).append(';')
+                    .append(poi.getCreatedTime()).append(';')
+                    .append(poi.getUpdatedTime()).append(System.lineSeparator());
+        }
+        return result.toString();
     }
 }

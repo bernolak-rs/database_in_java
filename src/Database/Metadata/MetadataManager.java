@@ -18,7 +18,6 @@ import Database.Trie.TrieSerializer;
  */
 public class MetadataManager {
     private static final int METADATA_MAGIC = 0x44484631;
-    private static final int VERSION = 1;
 
     private final Path metadataPath;
 
@@ -35,7 +34,6 @@ public class MetadataManager {
                         Files.newOutputStream(metadataPath)))) {
 
             output.writeInt(METADATA_MAGIC);
-            output.writeInt(VERSION);
 
             output.writeInt(metadata.blockCapacity());
             output.writeInt(metadata.blockSize());
@@ -60,10 +58,6 @@ public class MetadataManager {
 
             if (input.readInt() != METADATA_MAGIC) {
                 throw new IOException("Invalid metadata file");
-            }
-
-            if (input.readInt() != VERSION) {
-                throw new IOException("Unsupported metadata version");
             }
 
             int blockCapacity = input.readInt();
