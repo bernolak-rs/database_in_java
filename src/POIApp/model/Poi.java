@@ -7,6 +7,7 @@ import java.util.Objects;
 
 /**
  * Data class representing POI
+ * Coordinates are stored as integer scaled by 100 000
  */
 public class Poi {
     private static final int MAX_NAME_LENGTH = 10;
@@ -14,13 +15,17 @@ public class Poi {
 
     private final long id;
     private String name;
-    private final long latitude;
-    private final long longitude;
+    private final int latitude;
+    private final int longitude;
     private String description;
     private final LocalDateTime createdTime;
     private LocalDateTime updatedTime;
 
-    public Poi(long id, String name, long latitude, long longitude,
+    /**
+     * Creates POI
+     * Generates P{ID} name if none is provided 
+     */
+    public Poi(long id, String name, int latitude, int longitude,
                String description, LocalDateTime createdTime, LocalDateTime updatedTime) {
         if (name.length() > MAX_NAME_LENGTH || description.length() > MAX_DESCRIPTION_LENGTH) {
             throw new IllegalArgumentException("Name or description exceeds max length");
@@ -48,11 +53,11 @@ public class Poi {
         return name;
     }
 
-    public long getLatitude() {
+    public int getLatitude() {
         return latitude;
     }
 
-    public long getLongitude() {
+    public int getLongitude() {
         return longitude;
     }
 
@@ -76,11 +81,15 @@ public class Poi {
         return updatedTime;
     }
 
+    /**
+     * @return fixed number of bytes representing POI class in DB
+     */
     public static int getSize() {
         return 3 * Long.BYTES + (MAX_NAME_LENGTH + MAX_DESCRIPTION_LENGTH) * Character.BYTES;
     }
 
     /**
+     * @return fixed size array of bytes of serialized POI
      * AI DOKUMENTACIA 5.1
      */
     public byte[] getBytes() {
@@ -96,9 +105,10 @@ public class Poi {
     }
 
     /**
+     * @return deserialized POI from array of bytes
      * AI DOKUMENTACIA 5.1
      */
-    public static Poi fromBytes(byte[] bytes, long latitude, long longitude) {
+    public static Poi fromBytes(byte[] bytes, int latitude, int longitude) {
         Objects.requireNonNull(bytes);
         if (bytes.length != getSize()) {
             throw new IllegalArgumentException("Invalid record size");
@@ -131,6 +141,7 @@ public class Poi {
     }
 
     /**
+     * Writes a string into buffer, unused positions are filled with null character
      * AI DOKUMENTACIA 5.1
      */
     private static void putString(ByteBuffer buffer, String value, int maxLength) {
@@ -147,6 +158,7 @@ public class Poi {
     }
 
     /**
+     * Reads string from buffer a removes tailing null characters
      * AI DOKUMENTACIA 5.1
      */
     private static String getString(ByteBuffer buffer, int maxLength) {

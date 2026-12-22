@@ -7,18 +7,28 @@ import java.util.BitSet;
 import java.util.Locale;
 import java.util.Objects;
 
+/**
+ * Represents ID index that allows searching by ID and maps by GPS coordinates to GPSRecord
+ * ID is used as a key
+ */
 public class IDRecord implements IRecord<IDRecord> {
     private long id;
-    private long latitude;
-    private long longitude;
+    private int latitude;
+    private int longitude;
 
+    /**
+     * Used for deserialization
+     */
     public IDRecord() {}
 
+    /**
+     * Used for searching by key
+     */
     public IDRecord(long id) {
         this.id = id;
     }
 
-    public IDRecord(long id, long latitude, long longitude) {
+    public IDRecord(long id, int latitude, int longitude) {
         this.id = id;
         this.latitude = latitude;
         this.longitude = longitude;
@@ -28,24 +38,33 @@ public class IDRecord implements IRecord<IDRecord> {
         return id;
     }
 
-    public long getLatitude() {
+    public int getLatitude() {
         return latitude;
     }
 
-    public long getLongitude() {
+    public int getLongitude() {
         return longitude;
     }
 
+    /**
+     * @return as a number of bytes used by IDRecord class
+     */
     @Override
     public int getSize() {
-        return 3 * Long.BYTES;
+        return Long.BYTES + 2 * Integer.BYTES;
     }
 
+    /**
+     * @return serializes IDRecord class into array of bytes
+     */
     @Override
     public byte[] getBytes() {
-        return ByteBuffer.allocate(this.getSize()).putLong(id).putLong(latitude).putLong(longitude).array();
+        return ByteBuffer.allocate(this.getSize()).putLong(id).putInt(latitude).putInt(longitude).array();
     }
 
+    /**
+     * Deserializes array of bytes and initiates class attributes
+     */
     @Override
     public void fromBytes(byte[] bytes) {
         Objects.requireNonNull(bytes);
@@ -55,8 +74,8 @@ public class IDRecord implements IRecord<IDRecord> {
 
         ByteBuffer buffer = ByteBuffer.wrap(bytes);
         this.id = buffer.getLong();
-        this.latitude = buffer.getLong();
-        this.longitude = buffer.getLong();
+        this.latitude = buffer.getInt();
+        this.longitude = buffer.getInt();
     }
 
     @Override
@@ -64,11 +83,17 @@ public class IDRecord implements IRecord<IDRecord> {
         return new IDRecord();
     }
 
+    /**
+     * Returns binary representation of POI ID
+     */
     @Override
     public BitSet getHash() {
         return BitSet.valueOf(new long[]{this.id});
     }
 
+    /**
+     * Compares ID keys
+     */
     @Override
     public boolean keyEquals(IDRecord other) {
         return this.id == other.id;

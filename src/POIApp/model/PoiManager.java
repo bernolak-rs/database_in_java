@@ -11,7 +11,8 @@ import java.util.Random;
 import Database.DynHashFile;
 
 /**
- * PoiManager is a model and database used by application
+ * PoiManager is a main model class used by application
+ * Uses 2 instances of DynHashFile to manage POIs on disk
  * Manages operations on data
  */
 public class PoiManager implements AutoCloseable {
@@ -23,9 +24,6 @@ public class PoiManager implements AutoCloseable {
 
     /**
      * Creates PoiManager
-     * @param gpsFile
-     * @param idFile
-     * @param nextId
      */
     private PoiManager(DynHashFile<GPSRecord> gpsFile, DynHashFile<IDRecord> idFile, long nextId) {
         this.gpsFile = gpsFile;
@@ -35,6 +33,8 @@ public class PoiManager implements AutoCloseable {
 
     /**
      * AI DOKUMENTACIA 5.4
+     * Creates a new GPS and ID dynamic hash files
+     * with specified block capacities
      */
     public static PoiManager create(String gpsPath, String idPath,
                                     int gpsBlockCapacity, int idBlockCapacity) throws IOException {
@@ -45,7 +45,7 @@ public class PoiManager implements AutoCloseable {
         DynHashFile<GPSRecord> gpsFile = DynHashFile.create(
                 gpsPath,
                 gpsBlockCapacity,
-                2 * Long.SIZE,
+                2 * Integer.SIZE,
                 new GPSRecord()
         );
 
@@ -66,6 +66,7 @@ public class PoiManager implements AutoCloseable {
 
     /**
      * AI DOKUMENTACIA 5.4
+     * Opens existing database
      */
     public static PoiManager open(String gpsPath, String idPath) throws IOException {
         DynHashFile<GPSRecord> gpsFile = null;
@@ -96,6 +97,7 @@ public class PoiManager implements AutoCloseable {
 
     /**
      * AI DOKUMENTACIA 5.4
+     * Closes resources after failed operation
      */
     private static void closeOnFailure(Exception cause, AutoCloseable... resources) {
         for (AutoCloseable resource : resources) {
@@ -112,19 +114,6 @@ public class PoiManager implements AutoCloseable {
     }
 
     /**
-     * @return all POI in tree database
-     */
-    public List<Poi> getAll() throws IOException {
-        List<Poi> results = new LinkedList<>();
-
-        for (GPSRecord record : this.gpsFile.getAllRecords()) {
-            results.addAll(record.getPois());
-        }
-
-        return results;
-    }
-
-    /**
      * AI DOKUMENTACIA 5.6
      * Finds all POIs matching parameters
      * @param lat latitude of a POI
@@ -132,16 +121,16 @@ public class PoiManager implements AutoCloseable {
      * @return List of POIs matching coordinates
      */
     public List<Poi> findAtPosition(double lat, double lon) throws IOException {
-        if (!Double.isFinite(lat) || lat < -90 || lat > 90) {
+        if (lat < -90 || lat > 90) {
             throw new IllegalArgumentException("Latitude must be between -90 and 90");
         }
 
-        if (!Double.isFinite(lon) || lon < -180 || lon > 180) {
+        if (lon < -180 || lon > 180) {
             throw new IllegalArgumentException("Longitude must be between -180 and 180");
         }
 
-        long latitude = Math.round(lat * 100_000d);
-        long longitude = Math.round(lon * 100_000d);
+        int latitude = (int)Math.round(lat * 100_000d);
+        int longitude = (int)Math.round(lon * 100_000d);
 
         GPSRecord record = this.gpsFile.find(
                 new GPSRecord(latitude, longitude)
@@ -150,6 +139,10 @@ public class PoiManager implements AutoCloseable {
         return record == null ? List.of() : record.getPois();
     }
 
+    /**
+     * Finds POI by ID
+     * @return searched POI
+     */
     public Poi findById(long id) throws IOException {
         IDRecord index = this.idFile.find(new IDRecord(id));
 
@@ -159,27 +152,20 @@ public class PoiManager implements AutoCloseable {
 
         GPSRecord record = this.gpsFile.find(new GPSRecord(index.getLatitude(), index.getLongitude()));
 
-        Poi poi = record.find(id);
-
-        return poi;
+        return record.find(id);
     }
 
     /**
      * AI DOKUMENTACIA 5.7
-     * Creates POI and inserts it into Tree data structure
-     * @param name
-     * @param desc
-     * @param lat
-     * @param lon
+     * Creates POI and auto assigns ID, then inserts it into DB
      * @return true if insertion was completed successfully otherwise false
      */
-    public boolean addPoi(String name, String desc, double lat, double lon, LocalDateTime created, LocalDateTime updated) throws IOException {
-
-        if (!Double.isFinite(lat) || lat < -90 || lat > 90) {
+     private boolean addPoi(String name, String desc, double lat, double lon, LocalDateTime created, LocalDateTime updated) throws IOException {
+        if (lat < -90 || lat > 90) {
             throw new IllegalArgumentException("Invalid latitude");
         }
 
-        if (!Double.isFinite(lon) || lon < -180 || lon > 180) {
+        if (lon < -180 || lon > 180) {
             throw new IllegalArgumentException("Invalid longitude");
         }
 
@@ -190,8 +176,8 @@ public class PoiManager implements AutoCloseable {
         Poi poi = new Poi(
                 this.nextId,
                 name,
-                Math.round(lat * 100_000d),
-                Math.round(lon * 100_000d),
+                (int)Math.round(lat * 100_000d),
+                (int)Math.round(lon * 100_000d),
                 desc,
                 created,
                 updated
@@ -200,20 +186,23 @@ public class PoiManager implements AutoCloseable {
         return this.addPoi(poi);
     }
 
+    /**
+     * Creates new POI with current timestamps
+     * @return whether POI was added successfully
+     */
     public boolean addPoi(String name, String desc, double lat, double lon) throws IOException {
         return this.addPoi(name, desc, lat, lon, LocalDateTime.now(), LocalDateTime.now());
     }
 
     /**
      * AI DOKUMENTACIA 5.7
-     * @param poi
-     * @return
-     * @throws IOException
+     * Inserts POI into GPS and ID files
+     * @return whether POI was added successfully
      */
     private boolean addPoi(Poi poi) throws IOException {
         long id = poi.getId();
-        long latitude = poi.getLatitude();
-        long longitude = poi.getLongitude();
+        int latitude = poi.getLatitude();
+        int longitude = poi.getLongitude();
 
         if (id <= 0 || id == Long.MAX_VALUE) {
             throw new IllegalArgumentException("Invalid POI ID");
@@ -268,23 +257,18 @@ public class PoiManager implements AutoCloseable {
     /**
      * AI DOKUMENTACIA 5.9
      * Updates already existing POI
-     * @param id
-     * @param newName
-     * @param newDesc
-     * @param lat
-     * @param lon
      * @return true if update was completed successfully otherwise false
      */
     public boolean updatePoi(long id, String newName, String newDesc, double lat, double lon) throws IOException {
-        if (!Double.isFinite(lat) || lat < -90 || lat > 90) {
+        if (lat < -90 || lat > 90) {
             throw new IllegalArgumentException("Latitude must be between -90 and 90");
         }
-        if (!Double.isFinite(lon) || lon < -180 || lon > 180) {
+        if (lon < -180 || lon > 180) {
             throw new IllegalArgumentException("Longitude must be between -180 and 180");
         }
         
-        long latitude = Math.round(lat * 100_000d);
-        long longitude = Math.round(lon * 100_000d);    
+        int latitude = (int)Math.round(lat * 100_000d);
+        int longitude = (int)Math.round(lon * 100_000d);
     
         GPSRecord record = this.gpsFile.find(new GPSRecord(latitude, longitude));
 
@@ -301,11 +285,8 @@ public class PoiManager implements AutoCloseable {
 
     /**
      * AI DOKUMENTACIA 5.10
-     * Soft deletes POI from tree
-     * sets internal attribute to deleted
-     * @param id
-     * @return
-     * @throws IOException
+     * Removes POI from GPS and ID files.
+     * @return whether POI was deleted successfully
      */
     public boolean deletePoi(long id) throws IOException {
         IDRecord index = idFile.find(new IDRecord(id));
@@ -358,7 +339,7 @@ public class PoiManager implements AutoCloseable {
     }
 
     /**
-     * Loads data from CSV and loads them into tree
+     * Loads data from CSV and loads them into DB
      * @param path of loaded CSV
      * @throws IOException
      */
@@ -376,8 +357,7 @@ public class PoiManager implements AutoCloseable {
                     Poi poi = getPoi(line);
 
                     if (!this.addPoi(poi)) {
-                        System.out.println(poi.toString());
-                        throw new IllegalArgumentException("Couldnt add POI from CSV: " + poi.getId());
+                        throw new IllegalArgumentException("Couldnt add POI from CSV: " + poi.toString());
                     }
                 } catch (Exception e) {
                     throw new IOException("Couldnt load from CSV: " + e.getMessage(), e);
@@ -399,8 +379,8 @@ public class PoiManager implements AutoCloseable {
             case 3 -> new Poi(
                         Long.parseLong(values[0]),
                         "",
-                        Math.round(Double.parseDouble(values[1]) * 100_000d),
-                        Math.round(Double.parseDouble(values[2]) * 100_000d),
+                        (int)Math.round(Double.parseDouble(values[1]) * 100_000d),
+                        (int)Math.round(Double.parseDouble(values[2]) * 100_000d),
                         "",
                         LocalDateTime.now(),
                         LocalDateTime.now()
@@ -409,8 +389,8 @@ public class PoiManager implements AutoCloseable {
             case 7 -> new Poi(
                     Long.parseLong(values[0]),
                     values[1],
-                    Math.round(Double.parseDouble(values[3]) * 100_000d),
-                    Math.round(Double.parseDouble(values[4]) * 100_000d),
+                    (int)Math.round(Double.parseDouble(values[3]) * 100_000d),
+                    (int)Math.round(Double.parseDouble(values[4]) * 100_000d),
                     values[2],
                     LocalDateTime.parse(values[5]),
                     LocalDateTime.parse(values[6])
@@ -419,8 +399,8 @@ public class PoiManager implements AutoCloseable {
             case 8 -> new Poi(
                     Long.parseLong(values[0]),
                     values[1],
-                    Math.round(Double.parseDouble(values[3]) * 100_000d),
-                    Math.round(Double.parseDouble(values[4]) * 100_000d),
+                    (int)Math.round(Double.parseDouble(values[3]) * 100_000d),
+                    (int)Math.round(Double.parseDouble(values[4]) * 100_000d),
                     values[2],
                     LocalDateTime.parse(values[6]),
                     LocalDateTime.parse(values[7])
@@ -456,6 +436,7 @@ public class PoiManager implements AutoCloseable {
 
     /**
      * AI DOKUMENTACIA 5.5
+     * Closes both files and saves their metadata
      */
     @Override
     public void close() throws Exception {

@@ -73,7 +73,7 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
 
     /**
      * Creates new database
-     * 
+     *
      * AI DOKUMENTACIA 4.11
      */
     public static <T extends IRecord<T>> DynHashFile<T> create(
@@ -101,7 +101,7 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
 
     /**
      * Opens and restores database from metadata
-     * 
+     *
      * AI DOKUMENTACIA 4.11
      */
     public static <T extends IRecord<T>> DynHashFile<T> open(
@@ -259,9 +259,8 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
     }
 
     /**
-     * @param record
-     * @return
-     * @throws IOException
+     * Updates record without changing the key
+     * @return whether update passed successfully
      *
      * AI DOKUMENTACIA 5.7, 5.8
      */
@@ -525,7 +524,6 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
             if (siblingAddress != NO_ADDRESS && siblingAddress != mergedAddress) {
                 freeBlock(siblingAddress);
             }
-            
         }
     }
 
@@ -624,6 +622,9 @@ public class DynHashFile<T extends IRecord<T>> implements AutoCloseable {
         writer.flush();
     }
 
+    /**
+     * Uses writer to write and format DB entries into CSV
+     */
     public void writeToCsv(Writer writer, Function<T, String> recordToString) throws IOException {
         Objects.requireNonNull(writer);
 

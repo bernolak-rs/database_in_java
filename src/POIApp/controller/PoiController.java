@@ -3,7 +3,6 @@ package POIApp.controller;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.util.ArrayList;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 
@@ -26,8 +25,6 @@ public class PoiController {
 
     /**
      * Creates PoiController
-     * @param view
-     * @param poiManager
      */
     public PoiController(MainWindow view, PoiManager poiManager) {
         this.view = view;
@@ -56,6 +53,7 @@ public class PoiController {
 
 
     /**
+     *
      * Disables fields that are not supposed to be used for different search modes
      */
     private void changeFieldsAccess() {
@@ -73,6 +71,7 @@ public class PoiController {
     }
 
     /**
+     * AI DOKUMENTACIA 6.1
      * Searches and displays results for each mode
      */
     private void searchPois() {
@@ -118,9 +117,9 @@ public class PoiController {
                     poi.getId(),
                     poi.getName(),
                     String.format(Locale.ROOT, "%.5f",
-                            poi.getLatitude() / 100_000d),
+                            poi.getLatitudeDegrees()),
                     String.format(Locale.ROOT, "%.5f",
-                            poi.getLongitude() / 100_000d),
+                            poi.getLongitudeDegrees()),
                     poi.getCreatedTime(),
                     poi.getUpdatedTime(),
                     poi.getDescription(),
@@ -156,8 +155,7 @@ public class PoiController {
     }
 
     /**
-     * AI DOKUMENTACIA 4.7
-     * 
+     * AI DOKUMENTACIA 6.3
      * Opens form to add new POI
      */
     public void openAddForm() {
@@ -180,12 +178,12 @@ public class PoiController {
                 double lat = Double.parseDouble(form.getLatitude());
                 double lon = Double.parseDouble(form.getLongitude());
 
-                if (!Double.isFinite(lat) || lat < -90 || lat > 90) {
+                if (lat < -90 || lat > 90) {
                     throw new IllegalArgumentException(
                             "Latitude must be between -90 and 90");
                 }
 
-                if (!Double.isFinite(lon) || lon < -180 || lon > 180) {
+                if (lon < -180 || lon > 180) {
                     throw new IllegalArgumentException(
                             "Longitude must be between -180 and 180");
                 }
@@ -215,9 +213,8 @@ public class PoiController {
     }
 
     /**
-     *
+     * AI DOKUMENTACIA 6.5
      * Opens generate form to generate random POIs
-     * @param owner
      */
     private void openGenerateForm(AddPOIForm owner) {
         GeneratePOIForm form = new GeneratePOIForm(owner);
@@ -231,7 +228,7 @@ public class PoiController {
             try {
                 this.poiManager.generatePois(
                         Long.parseLong(form.getSeedTextField()),
-                        Integer.parseInt(form.getCountJTextField()),
+                        Long.parseLong(form.getCountJTextField()),
                         Double.parseDouble(form.getMinLatJTextField()),
                         Double.parseDouble(form.getMaxLatJTextField()),
                         Double.parseDouble(form.getMinLonJTextField()),
@@ -249,7 +246,7 @@ public class PoiController {
     }
 
     /**
-     *
+     * AI DOKUMENTACIA 6.4
      * Opens edit form to edit existing POI
      */
     public void openEditForm() {
@@ -270,8 +267,8 @@ public class PoiController {
         form.setValues(
                 poi.getName(),
                 poi.getDescription(),
-                poi.getLatitude() / 100_000d,
-                poi.getLongitude() / 100_000d
+                poi.getLatitudeDegrees(),
+                poi.getLongitudeDegrees()
         );
         form.setModal(true);
 
@@ -284,25 +281,12 @@ public class PoiController {
                     throw new IllegalArgumentException("Enter POI name");
                 }
 
-                double lat = Double.parseDouble(form.getLatitude());
-                double lon = Double.parseDouble(form.getLongitude());
-
-                if (!Double.isFinite(lat) || lat < -90 || lat > 90) {
-                    throw new IllegalArgumentException(
-                            "Latitude must be between -90 and 90");
-                }
-
-                if (!Double.isFinite(lon) || lon < -180 || lon > 180) {
-                    throw new IllegalArgumentException(
-                            "Longitude must be between -180 and 180");
-                }
-
                 boolean updated = poiManager.updatePoi(
                         poi.getId(),
                         name,
                         form.getDescription(),
-                        lat,
-                        lon
+                        poi.getLatitudeDegrees(),
+                        poi.getLongitudeDegrees()
                 );
 
                 if (!updated) {
@@ -324,7 +308,7 @@ public class PoiController {
     }
 
     /**
-     * Opens file chooser to select CSV file to load into a tree
+     * Opens file chooser to select CSV file to load into a DB
      */
     public void openCsv() {
         JFileChooser chooser = new JFileChooser();

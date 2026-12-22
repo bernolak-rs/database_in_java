@@ -33,7 +33,7 @@ public class AddPOIForm extends JDialog {
     }
 
     /**
-     * AI DOKUMENTACIA 4.6
+     * AI DOKUMENTACIA 6.2
      * 
      * Getters
      */
@@ -76,6 +76,7 @@ public class AddPOIForm extends JDialog {
     }
 
     /**
+     * AI DOKUMENTACIA 6.4
      * Sets old POI values for editing
      * @param name
      * @param description
@@ -91,6 +92,7 @@ public class AddPOIForm extends JDialog {
     }
 
     /**
+     * AI DOKUMENTACIA 6.4
      * Changes title and fields to name to match Edit mode
      */
     public void setEditMode() {

@@ -1,19 +1,20 @@
 package POIApp.model;
 
 import Database.IRecord;
-import com.sun.source.doctree.BlockTagTree;
 
-import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.time.LocalDateTime;
 import java.util.*;
 
 /**
  * AI DOKUMENTACIA 5.3
+ * Represents GPS index of the database
+ * One GPS record can store up to 2 POI
+ * Latitude and longiture are used as key
  */
 public class GPSRecord implements IRecord<GPSRecord> {
-    private long latitude;
-    private long longitude;
+    private int latitude;
+    private int longitude;
 
     private boolean valid1;
     private boolean valid2;
@@ -21,35 +22,48 @@ public class GPSRecord implements IRecord<GPSRecord> {
     private Poi poi1;
     private Poi poi2;
 
+    /**
+     * Used for deserialization
+     */
     public GPSRecord() {}
 
-    public GPSRecord(long latitude, long longitude) {
+    public GPSRecord(int latitude, int longitude) {
         this.latitude = latitude;
         this.longitude = longitude;
     }
 
-    public long getLatitude() {
+    public int getLatitude() {
         return latitude;
     }
 
-    public long getLongitude() {
+    public int getLongitude() {
         return longitude;
     }
 
+    /**
+     * @return whether both POIs are valid
+     */
     public boolean isFull() {
         return valid1 && valid2;
     }
 
+    /**
+     * @return whether both POIs are non valid
+     */
     public boolean isEmpty() {
         return !valid1 && !valid2;
     }
 
+    /**
+     * @return number of valid POIs
+     */
     public int getValidCount() {
         return (valid1 ? 1 : 0) + (valid2 ? 1 : 0);
     }
 
     /**
      * AI DOKUMENTACIA 5.6
+     * @return List of valid POIs
      */
     public List<Poi> getPois() {
         List<Poi> result = new ArrayList<>(2);
@@ -64,20 +78,25 @@ public class GPSRecord implements IRecord<GPSRecord> {
         return result;
     }
 
+    /**
+     * @return number of bytes representing class GPSRecord
+     */
     @Override
     public int getSize() {
-        return 2 * Long.BYTES + 2 * Byte.BYTES + 2 * Poi.getSize();
+        return 2 * Integer.BYTES + 2 * Byte.BYTES + 2 * Poi.getSize();
     }
 
     /**
      * AI DOKUMENTACIA 5.2
+     * @return array of bytes representing GPS record
+     * Invalid POI slots are filled with zero and valid are filled with one
      */
     @Override
     public byte[] getBytes() {
         ByteBuffer buffer = ByteBuffer.allocate(getSize());
 
-        buffer.putLong(latitude);
-        buffer.putLong(longitude);
+        buffer.putInt(latitude);
+        buffer.putInt(longitude);
         buffer.put((byte) (valid1 ? 1 : 0));
         buffer.put((byte) (valid2 ? 1 : 0));
 
@@ -89,6 +108,8 @@ public class GPSRecord implements IRecord<GPSRecord> {
 
     /**
      * AI DOKUMENTACIA 5.2
+     * Deserializes GPS record from arrey of bytes
+     * Only valis POIs are constructed
      */
     @Override
     public void fromBytes(byte[] bytes) {
@@ -100,8 +121,8 @@ public class GPSRecord implements IRecord<GPSRecord> {
 
         ByteBuffer buffer = ByteBuffer.wrap(bytes);
 
-        this.latitude = buffer.getLong();
-        this.longitude = buffer.getLong();
+        this.latitude = buffer.getInt();
+        this.longitude = buffer.getInt();
         this.valid1 = buffer.get() != 0;
         this.valid2 = buffer.get() != 0;
 
@@ -120,6 +141,7 @@ public class GPSRecord implements IRecord<GPSRecord> {
 
     /**
      * AI DOKUMENTACIA 5.2
+     * Used for deserialization
      */
     @Override
     public GPSRecord newRecord() {
@@ -128,24 +150,33 @@ public class GPSRecord implements IRecord<GPSRecord> {
 
     /**
      * AI DOKUMENTACIA 5.2
+     * @return hash made from coordinates
+     * latitude and longitude bits are alternating to achieve better hashing
      */
     @Override
     public BitSet getHash() {
-        BitSet hash = new BitSet(2 * Long.SIZE);
+        BitSet hash = new BitSet(2 * Integer.SIZE);
 
-        for (int i = 0; i < Long.SIZE; i++) {
-            hash.set(2 * i, ((latitude >>> i) & 1L) != 0);
-            hash.set(2 * i + 1, ((longitude >>> i) & 1L) != 0);
+        for (int i = 0; i < Integer.SIZE; i++) {
+            hash.set(2 * i, ((latitude >>> i) & 1) != 0);
+            hash.set(2 * i + 1, ((longitude >>> i) & 1) != 0);
         }
 
         return hash;
     }
 
+    /**
+     * @return true if GPS coordinates match
+     */
     @Override
     public boolean keyEquals(GPSRecord other) {
         return this.latitude == other.latitude && this.longitude == other.longitude;
     }
 
+    /**
+     * Inserts a POI into the first available POI spot
+     * @return whether it was inserted successfully
+     */
     public boolean insert(Poi poi) {
         Objects.requireNonNull(poi);
 
@@ -172,6 +203,10 @@ public class GPSRecord implements IRecord<GPSRecord> {
         return false;
     }
 
+    /**
+     * Searches for POI with mathing ID on this coordinates
+     * @return found POI
+     */
     public Poi find(long id) {
         if (valid1 && poi1.getId() == id) {
             return poi1;
@@ -183,6 +218,10 @@ public class GPSRecord implements IRecord<GPSRecord> {
         return null;
     }
 
+    /**
+     * Removes POI that matches ID on this GPS coordinates
+     * @return deleted POI
+     */
     public Poi delete(long id) {
         if (valid1 && poi1.getId() == id) {
             Poi deleted = this.poi1;
@@ -204,6 +243,8 @@ public class GPSRecord implements IRecord<GPSRecord> {
 
     /**
      * AI DOKUMENTACIA 5.3
+     * Updates name and description on POI, then sets updatedTime to current time
+     * @return true if successful
      */
     public boolean update(long id, String name, String description) {
         Poi original = find(id);
@@ -250,7 +291,7 @@ public class GPSRecord implements IRecord<GPSRecord> {
 
     /**
      * Builds string out of POIs at this coordinates
-     * @return formated string
+     * @return formated string where values are separated by semicolons for CSV
      */
      public String poisToString() {
         StringBuilder result = new StringBuilder();

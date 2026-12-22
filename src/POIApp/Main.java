@@ -19,7 +19,7 @@ public class Main {
     private static final String ID_PATH = "data/id.bin";
 
     /**
-     * 5.13
+     * AI DOKUMENTACIA 5.13
      * @param args
      */
     public static void main(String[] args) {
